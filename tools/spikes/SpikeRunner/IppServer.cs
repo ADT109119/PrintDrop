@@ -18,6 +18,8 @@ public static class IppServer
     static Attr Int(string n, int v) => new(0x21, n, Be(v));
     static Attr Bool(string n, bool v) => new(0x22, n, new[] { (byte)(v ? 1 : 0) });
     static Attr Enum(string n, int v) => new(0x23, n, Be(v));
+    static Attr Resolution(string n, int xDpi, int yDpi) => new(0x32, n, Be(xDpi).Concat(Be(yDpi)).Concat(new[] { (byte)3 }).ToArray());
+    static Attr RangeOfInt(string n, int min, int max) => new(0x33, n, Be(min).Concat(Be(max)).ToArray());
 
     static IEnumerable<Attr> Enums(string n, int[] vs)
     {
@@ -82,8 +84,11 @@ public static class IppServer
         switch (op)
         {
             case 0x000B: // Get-Printer-Attributes
-                Respond(ctx, verMaj, verMin, reqId, 0x0000, OpAttrs(), 0x04, PrinterAttrs(port));
+            {
+                var reqUri = attrs.FirstOrDefault(x => x.Name == "printer-uri").Value;
+                Respond(ctx, verMaj, verMin, reqId, 0x0000, OpAttrs(), 0x04, PrinterAttrs(port, reqUri));
                 break;
+            }
 
             case 0x0002: // Print-Job
             {
@@ -158,6 +163,7 @@ public static class IppServer
     static string DetectMagic(byte[] doc)
     {
         if (doc.Length >= 4 && doc[0] == '%' && doc[1] == 'P' && doc[2] == 'D' && doc[3] == 'F') return "%PDF";
+        if (doc.Length >= 4 && doc[0] == 'R' && doc[1] == 'a' && doc[2] == 'S' && doc[3] == '2') return "PWG-RaS2";
         if (doc.Length >= 2 && doc[0] == '%' && doc[1] == '!') return "%!PS";
         if (doc.Length >= 2 && doc[0] == '%' && doc[1] == '-') return "%-PJL";
         return "other:" + BitConverter.ToString(doc, 0, Math.Min(8, doc.Length));
@@ -211,12 +217,25 @@ public static class IppServer
         NaturalLanguage("attributes-natural-language", "en-us"),
     };
 
-    static List<Attr> PrinterAttrs(int port)
+    static List<Attr> PrinterAttrs(int port, string? reqPrinterUri = null)
     {
         int uptime = Math.Max(1, (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - StartUnix));
+        var scheme = !string.IsNullOrEmpty(reqPrinterUri) &&
+                     reqPrinterUri.StartsWith("ipp://", StringComparison.OrdinalIgnoreCase)
+            ? "ipp"
+            : "http";
+        var printerUri = $"{scheme}://localhost:{port}/printers/PDFDirect";
         var l = new List<Attr>
         {
-            Uri("printer-uri-supported", $"http://localhost:{port}/printers/PDFDirect"),
+            Uri("printer-uri-supported", printerUri),
+            Uri("printer-uuid", "urn:uuid:b8a1e3f0-5a4c-4c3e-9a1b-2d4f6e8a0c12"),
+            Text("printer-device-id", "MFG:PDFSaver;MDL:PDFDirect;CMD:PDF,PWGRaster;CLS:PRINTER;DES:PDFSaver Spike IPP;"),
+            Name("printer-dns-sd-name", "PDFDirect"),
+            Text("printer-location", "Local"),
+            Uri("printer-more-info", $"http://localhost:{port}/"),
+            Name("printer-firmware-name", "PDFSaver"),
+            Text("printer-firmware-string-version", "1.0"),
+            Text("mopria-certified", "1.3"),
             Keyword("uri-security-supported", "none"),
             Keyword("uri-authentication-supported", "none"),
             Name("printer-name", "PDFDirect"),
@@ -232,21 +251,51 @@ public static class IppServer
             NaturalLanguage("natural-language-configured", "en-us"),
             NaturalLanguage("generated-natural-language-supported", "en-us"),
             MimeMediaType("document-format-default", "application/pdf"),
+            MimeMediaType("document-format-preferred", "application/pdf"),
             MimeMediaType("document-format-supported", "application/pdf"),
-            MimeMediaType("document-format-supported", "application/postscript"),
+            MimeMediaType("document-format-supported", "image/pwg-raster"),
             MimeMediaType("document-format-supported", "application/octet-stream"),
+            Keyword("pdf-versions-supported", "adobe-1.7"),
+            Keyword("pdf-versions-supported", "iso-32000-1_2008"),
             Bool("printer-is-accepting-jobs", true),
             Int("queued-job-count", 0),
             Keyword("pdl-override-supported", "attempted"),
             Bool("color-supported", true),
             Keyword("compression-supported", "none"),
             Int("printer-up-time", uptime),
+            Bool("multiple-document-jobs-supported", false),
+            Keyword("media-type-supported", "stationery"),
             Keyword("media-supported", "iso_a4_210x297mm"),
             Keyword("media-supported", "na_letter_8.5x11in"),
             Keyword("media-supported", "na_legal_8.5x14in"),
             Keyword("media-supported", "iso_a5_148x210mm"),
             Keyword("media-default", "iso_a4_210x297mm"),
             Keyword("media-ready", "iso_a4_210x297mm"),
+            Int("media-top-margin-supported", 0),
+            Int("media-bottom-margin-supported", 0),
+            Int("media-left-margin-supported", 0),
+            Int("media-right-margin-supported", 0),
+            Keyword("print-color-mode-default", "color"),
+            Keyword("print-color-mode-supported", "color"),
+            Keyword("print-color-mode-supported", "monochrome"),
+            Keyword("sides-default", "one-sided"),
+            Keyword("sides-supported", "one-sided"),
+            Int("copies-default", 1),
+            RangeOfInt("copies-supported", 1, 99),
+            Enum("orientation-requested-default", 3),
+            Enum("orientation-requested-supported", 3),
+            Enum("orientation-requested-supported", 4),
+            Resolution("printer-resolution-default", 300, 300),
+            Resolution("printer-resolution-supported", 300, 300),
+            Resolution("printer-resolution-supported", 600, 600),
+            Enum("print-quality-default", 4),
+            Enum("print-quality-supported", 3),
+            Enum("print-quality-supported", 4),
+            Enum("print-quality-supported", 5),
+            Resolution("pwg-raster-document-resolution-supported", 300, 300),
+            Keyword("pwg-raster-document-type-supported", "srgb_8"),
+            Keyword("pwg-raster-document-type-supported", "sgray_8"),
+            Keyword("pwg-raster-document-sheet-back", "normal"),
         };
         l.AddRange(Enums("operations-supported", new[] { 2, 4, 5, 6, 8, 9, 10, 11 }));
         return l;
