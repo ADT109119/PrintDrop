@@ -1,7 +1,9 @@
+using System.Globalization;
+
 namespace PDFSaver.Core.Models;
 
 /// <summary>
-/// Specification for a standard paper preset and its PWG IPP media keyword.
+/// Specification for a standard or custom paper preset and its PWG IPP media keyword.
 /// </summary>
 public sealed record PaperPresetSpec(string Name, string PwgMediaKeyword, double WidthMm, double HeightMm);
 
@@ -10,6 +12,10 @@ public sealed record PaperPresetSpec(string Name, string PwgMediaKeyword, double
 /// </summary>
 public static class PaperPresets
 {
+    public const string CustomName = "Custom";
+    public const double MinDimensionMm = 10.0;
+    public const double MaxDimensionMm = 5000.0;
+
     public static readonly IReadOnlyDictionary<string, PaperPresetSpec> All =
         new Dictionary<string, PaperPresetSpec>(StringComparer.OrdinalIgnoreCase)
         {
@@ -21,10 +27,41 @@ public static class PaperPresets
             ["B5"] = new("B5", "jis_b5_182x257mm", 182, 257),
         };
 
+    public static IReadOnlyList<string> SelectableNames { get; } =
+        new[] { "A4", "Letter", "Legal", "A5", "A3", "B5", CustomName };
+
+    public static bool IsCustom(string? preset)
+        => string.Equals(preset?.Trim(), CustomName, StringComparison.OrdinalIgnoreCase);
+
+    public static double ClampMm(double value, double fallbackMm)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0)
+            return fallbackMm;
+        return Math.Clamp(value, MinDimensionMm, MaxDimensionMm);
+    }
+
+    public static string FormatPwgCustomKeyword(double widthMm, double heightMm)
+    {
+        double w = ClampMm(widthMm, 210.0);
+        double h = ClampMm(heightMm, 297.0);
+        return $"custom_profile_{w.ToString("0.##", CultureInfo.InvariantCulture)}x{h.ToString("0.##", CultureInfo.InvariantCulture)}mm";
+    }
+
     public static PaperPresetSpec Resolve(string? preset)
         => !string.IsNullOrWhiteSpace(preset) && All.TryGetValue(preset, out var spec)
             ? spec
             : All["A4"];
+
+    public static PaperPresetSpec Resolve(IppDefaults? defaults)
+    {
+        if (defaults != null && IsCustom(defaults.PaperPreset))
+        {
+            double w = ClampMm(defaults.CustomWidthMm, 210.0);
+            double h = ClampMm(defaults.CustomHeightMm, 297.0);
+            return new PaperPresetSpec(CustomName, FormatPwgCustomKeyword(w, h), w, h);
+        }
+        return Resolve(defaults?.PaperPreset);
+    }
 }
 
 /// <summary>
@@ -33,6 +70,8 @@ public static class PaperPresets
 public sealed class IppDefaults
 {
     public string PaperPreset { get; set; } = "A4";
+    public double CustomWidthMm { get; set; } = 210.0;
+    public double CustomHeightMm { get; set; } = 297.0;
     public string Orientation { get; set; } = "auto";
     public int Dpi { get; set; } = 300;
     public string ColorMode { get; set; } = "color";
@@ -40,9 +79,31 @@ public sealed class IppDefaults
     public IppDefaults Clone() => new()
     {
         PaperPreset = PaperPreset,
+        CustomWidthMm = CustomWidthMm,
+        CustomHeightMm = CustomHeightMm,
         Orientation = Orientation,
         Dpi = Dpi,
         ColorMode = ColorMode,
+    };
+}
+
+/// <summary>
+/// Output PDF page geometry transformation options (scaling mode and X/Y print position offset).
+/// </summary>
+public sealed class PageLayoutOptions
+{
+    public const string ResizeModePreserve = "preserve";
+    public const string ResizeModeFit = "fit";
+
+    public string ResizeMode { get; set; } = ResizeModePreserve;
+    public double OffsetXMm { get; set; }
+    public double OffsetYMm { get; set; }
+
+    public PageLayoutOptions Clone() => new()
+    {
+        ResizeMode = ResizeMode,
+        OffsetXMm = OffsetXMm,
+        OffsetYMm = OffsetYMm,
     };
 }
 
@@ -102,6 +163,7 @@ public sealed class PrintProfile
     public string Id { get; set; } = Guid.NewGuid().ToString("D");
     public string Name { get; set; } = "A4 標準彩色";
     public IppDefaults IppDefaults { get; set; } = new();
+    public PageLayoutOptions Layout { get; set; } = new();
     public OutputOptions Output { get; set; } = new();
     public NamingOptions Naming { get; set; } = new();
     public RetentionOptions Retention { get; set; } = new();
@@ -110,10 +172,11 @@ public sealed class PrintProfile
     {
         Id = Id,
         Name = Name,
-        IppDefaults = IppDefaults.Clone(),
-        Output = Output.Clone(),
-        Naming = Naming.Clone(),
-        Retention = Retention.Clone(),
+        IppDefaults = IppDefaults?.Clone() ?? new IppDefaults(),
+        Layout = Layout?.Clone() ?? new PageLayoutOptions(),
+        Output = Output?.Clone() ?? new OutputOptions(),
+        Naming = Naming?.Clone() ?? new NamingOptions(),
+        Retention = Retention?.Clone() ?? new RetentionOptions(),
     };
 
     public static PrintProfile CreateDefault(string? outputFolder = null) => new()
@@ -121,6 +184,7 @@ public sealed class PrintProfile
         Id = Guid.NewGuid().ToString("D"),
         Name = "A4 標準彩色",
         IppDefaults = new IppDefaults(),
+        Layout = new PageLayoutOptions(),
         Output = new OutputOptions
         {
             Folder = outputFolder ?? Path.Combine(

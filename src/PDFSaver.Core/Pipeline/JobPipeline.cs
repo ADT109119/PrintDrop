@@ -164,13 +164,14 @@ public sealed class JobPipeline : IAsyncDisposable
         if (!saveResult.Success || string.IsNullOrWhiteSpace(saveResult.FinalPath))
             return MarkJobFailed(job, profile, saveResult.ErrorReason ?? "Output save failed.");
 
+        long finalSize = saveResult.FinalSizeBytes ?? fileSize;
         DeleteTempIfExists(sourcePath);
 
         _history.UpdateJobState(
             jobId,
             JobStatus.Saved,
             pageCount: pageCount,
-            fileSizeBytes: fileSize,
+            fileSizeBytes: finalSize,
             outputPath: saveResult.FinalPath,
             errorReason: null);
 
@@ -181,7 +182,7 @@ public sealed class JobPipeline : IAsyncDisposable
             CreatedUtc = job.CreatedUtc,
             FileName = Path.GetFileName(saveResult.FinalPath),
             OutputPath = saveResult.FinalPath,
-            FileSizeBytes = fileSize,
+            FileSizeBytes = finalSize,
             PageCount = pageCount,
             DocumentTitle = job.DocumentTitle,
             RequestingUser = job.RequestingUser,

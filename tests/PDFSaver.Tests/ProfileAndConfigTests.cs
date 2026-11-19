@@ -79,4 +79,53 @@ public sealed class ProfileAndConfigTests
         Assert.Equal("gray", imported.IppDefaults.ColorMode);
         Assert.Equal(600, imported.IppDefaults.Dpi);
     }
+
+    [Fact]
+    public void CustomSizeAndLayoutRoundTripAndLegacyJsonDefaultsSafely()
+    {
+        using var scope = new TempTestScope();
+        var custom = new PrintProfile
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            Name = "Label 100x150",
+            IppDefaults = new IppDefaults
+            {
+                PaperPreset = PaperPresets.CustomName,
+                CustomWidthMm = 100.5,
+                CustomHeightMm = 150.2,
+            },
+            Layout = new PageLayoutOptions
+            {
+                ResizeMode = PageLayoutOptions.ResizeModeFit,
+                OffsetXMm = -3.5,
+                OffsetYMm = 7.5,
+            },
+            Output = new OutputOptions { Folder = scope.OutputDir },
+        };
+        scope.ProfileManager.UpsertProfile(custom);
+
+        var reloaded = scope.ConfigStore.LoadAllProfiles().Single(p => p.Id == custom.Id);
+        Assert.Equal(PaperPresets.CustomName, reloaded.IppDefaults.PaperPreset);
+        Assert.Equal(100.5, reloaded.IppDefaults.CustomWidthMm);
+        Assert.Equal(150.2, reloaded.IppDefaults.CustomHeightMm);
+        Assert.Equal(PageLayoutOptions.ResizeModeFit, reloaded.Layout.ResizeMode);
+        Assert.Equal(-3.5, reloaded.Layout.OffsetXMm);
+        Assert.Equal(7.5, reloaded.Layout.OffsetYMm);
+
+        // Legacy profile JSON without custom dimensions or layout object
+        const string legacyJson = """
+            {
+              "id": "11111111-1111-1111-1111-111111111111",
+              "name": "Legacy",
+              "ippDefaults": { "paperPreset": "A4" }
+            }
+            """;
+        var parsedLegacy = ConfigStore.DeserializeProfile(legacyJson);
+        var cloned = parsedLegacy.Clone();
+        Assert.Equal(210.0, cloned.IppDefaults.CustomWidthMm);
+        Assert.Equal(297.0, cloned.IppDefaults.CustomHeightMm);
+        Assert.Equal(PageLayoutOptions.ResizeModePreserve, cloned.Layout.ResizeMode);
+        Assert.Equal(0.0, cloned.Layout.OffsetXMm);
+        Assert.Equal(0.0, cloned.Layout.OffsetYMm);
+    }
 }

@@ -16,6 +16,11 @@ public sealed class SettingsForm : Form
     private readonly ListBox _profileList = new();
     private readonly TextBox _txtProfName = new();
     private readonly ComboBox _cboPaper = new();
+    private readonly NumericUpDown _numCustomWidth = new();
+    private readonly NumericUpDown _numCustomHeight = new();
+    private readonly ComboBox _cboResizeMode = new();
+    private readonly NumericUpDown _numOffsetX = new();
+    private readonly NumericUpDown _numOffsetY = new();
     private readonly ComboBox _cboOrientation = new();
     private readonly ComboBox _cboDpi = new();
     private readonly ComboBox _cboColor = new();
@@ -52,8 +57,8 @@ public sealed class SettingsForm : Form
 
         Text = "PDF-Saver — 設定";
         Icon = AppIcons.CreateNormalIcon();
-        Size = new Size(940, 700);
-        MinimumSize = new Size(860, 620);
+        Size = new Size(980, 740);
+        MinimumSize = new Size(900, 640);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
 
@@ -170,8 +175,65 @@ public sealed class SettingsForm : Form
         AddRow("Profile 名稱：", _txtProfName);
 
         _cboPaper.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cboPaper.Items.AddRange(PaperPresets.All.Keys.ToArray<object>());
+        _cboPaper.Items.AddRange(PaperPresets.SelectableNames.ToArray<object>());
+        _cboPaper.SelectedIndexChanged += (_, _) => UpdateCustomPaperInputsState();
         AddRow("預設紙張 (IPP)：", _cboPaper);
+
+        var customPanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            MaximumSize = new Size(420, 0),
+        };
+        _numCustomWidth.DecimalPlaces = 1;
+        _numCustomWidth.Increment = 1m;
+        _numCustomWidth.Minimum = (decimal)PaperPresets.MinDimensionMm;
+        _numCustomWidth.Maximum = (decimal)PaperPresets.MaxDimensionMm;
+        _numCustomWidth.Width = 84;
+        _numCustomHeight.DecimalPlaces = 1;
+        _numCustomHeight.Increment = 1m;
+        _numCustomHeight.Minimum = (decimal)PaperPresets.MinDimensionMm;
+        _numCustomHeight.Maximum = (decimal)PaperPresets.MaxDimensionMm;
+        _numCustomHeight.Width = 84;
+        customPanel.Controls.Add(new Label { Text = "寬:", AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
+        customPanel.Controls.Add(_numCustomWidth);
+        customPanel.Controls.Add(new Label { Text = "× 高:", AutoSize = true, Margin = new Padding(8, 7, 4, 0) });
+        customPanel.Controls.Add(_numCustomHeight);
+        customPanel.Controls.Add(new Label { Text = "mm（選 Custom 啟用）", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(6, 7, 0, 0) });
+        AddRow("自訂尺寸 (mm)：", customPanel);
+
+        _cboResizeMode.DropDownStyle = ComboBoxStyle.DropDownList;
+        _cboResizeMode.Items.AddRange(new object[]
+        {
+            new ResizeModeItem(PageLayoutOptions.ResizeModePreserve, "1:1 原比例對位（不縮放，適合套表／標籤）"),
+            new ResizeModeItem(PageLayoutOptions.ResizeModeFit, "等比縮放貼合目標尺寸")
+        });
+        AddRow("尺寸調整模式：", _cboResizeMode);
+
+        var offsetPanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            MaximumSize = new Size(420, 0),
+        };
+        _numOffsetX.DecimalPlaces = 1;
+        _numOffsetX.Increment = 0.5m;
+        _numOffsetX.Minimum = -500m;
+        _numOffsetX.Maximum = 500m;
+        _numOffsetX.Width = 78;
+        _numOffsetY.DecimalPlaces = 1;
+        _numOffsetY.Increment = 0.5m;
+        _numOffsetY.Minimum = -500m;
+        _numOffsetY.Maximum = 500m;
+        _numOffsetY.Width = 78;
+        offsetPanel.Controls.Add(new Label { Text = "水平 X (+右/-左):", AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
+        offsetPanel.Controls.Add(_numOffsetX);
+        offsetPanel.Controls.Add(new Label { Text = "垂直 Y (+下/-上):", AutoSize = true, Margin = new Padding(8, 7, 4, 0) });
+        offsetPanel.Controls.Add(_numOffsetY);
+        offsetPanel.Controls.Add(new Label { Text = "mm", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(4, 7, 0, 0) });
+        AddRow("列印位置偏移：", offsetPanel);
 
         _cboOrientation.DropDownStyle = ComboBoxStyle.DropDownList;
         _cboOrientation.Items.AddRange(new object[] { "auto", "portrait", "landscape" });
@@ -187,10 +249,10 @@ public sealed class SettingsForm : Form
 
         var lblIppNote = new Label
         {
-            Text = "說明：純 IPP 模式下，上述規格會宣告給 Windows IPP 驅動，實際版面仍以來源程式列印設定為準。",
+            Text = "說明：規格會宣告給 Windows IPP 驅動；若選擇 Custom 或設定列印位置偏移 (X/Y)，存檔前會自動套用 PDF 頁面尺寸與座標平移。",
             ForeColor = Color.DimGray,
             AutoSize = true,
-            MaximumSize = new Size(460, 0),
+            MaximumSize = new Size(420, 0),
             Margin = new Padding(0, 2, 0, 8)
         };
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -215,7 +277,7 @@ public sealed class SettingsForm : Form
             Text = "可用 Token：{yyyy} {MM} {dd} {HH} {mm} {ss} {yyyy-MM-dd} {HHmmss} {datetime} {seq:000} {doc} {user} {profile} {pages} {n}",
             ForeColor = Color.DimGray,
             AutoSize = true,
-            MaximumSize = new Size(460, 0),
+            MaximumSize = new Size(420, 0),
         };
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.Controls.Add(lblTokens, 1, r);
@@ -224,7 +286,7 @@ public sealed class SettingsForm : Form
 
         _lblPreview.ForeColor = Color.FromArgb(20, 90, 160);
         _lblPreview.AutoSize = true;
-        _lblPreview.MaximumSize = new Size(460, 0);
+        _lblPreview.MaximumSize = new Size(420, 0);
         AddRow("檔名預覽：", _lblPreview);
 
         _cboCollision.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -238,7 +300,7 @@ public sealed class SettingsForm : Form
 
         _chkRetEnabled.Text = "啟用保留策略（僅修剪本程式歷史紀錄之檔案，絕不觸碰外部檔案）";
         _chkRetEnabled.AutoSize = true;
-        _chkRetEnabled.MaximumSize = new Size(480, 0);
+        _chkRetEnabled.MaximumSize = new Size(420, 0);
         _chkRetEnabled.Margin = new Padding(0, 6, 0, 6);
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.Controls.Add(_chkRetEnabled, 1, r);
@@ -491,7 +553,21 @@ public sealed class SettingsForm : Form
 
         _editingProfileId = p.Id;
         _txtProfName.Text = p.Name;
-        _cboPaper.SelectedItem = PaperPresets.All.ContainsKey(p.IppDefaults.PaperPreset) ? p.IppDefaults.PaperPreset : "A4";
+        _cboPaper.SelectedItem = PaperPresets.IsCustom(p.IppDefaults.PaperPreset)
+            ? PaperPresets.CustomName
+            : (PaperPresets.All.ContainsKey(p.IppDefaults.PaperPreset) ? p.IppDefaults.PaperPreset : "A4");
+        _numCustomWidth.Value = (decimal)PaperPresets.ClampMm(p.IppDefaults.CustomWidthMm, 210.0);
+        _numCustomHeight.Value = (decimal)PaperPresets.ClampMm(p.IppDefaults.CustomHeightMm, 297.0);
+
+        string targetMode = string.Equals(p.Layout?.ResizeMode, PageLayoutOptions.ResizeModeFit, StringComparison.OrdinalIgnoreCase)
+            ? PageLayoutOptions.ResizeModeFit
+            : PageLayoutOptions.ResizeModePreserve;
+        _cboResizeMode.SelectedItem = _cboResizeMode.Items.OfType<ResizeModeItem>().FirstOrDefault(m => m.Mode == targetMode)
+            ?? _cboResizeMode.Items[0];
+        _numOffsetX.Value = Math.Clamp((decimal)(p.Layout?.OffsetXMm ?? 0.0), -500m, 500m);
+        _numOffsetY.Value = Math.Clamp((decimal)(p.Layout?.OffsetYMm ?? 0.0), -500m, 500m);
+        UpdateCustomPaperInputsState();
+
         _cboOrientation.SelectedItem = _cboOrientation.Items.Contains(p.IppDefaults.Orientation) ? p.IppDefaults.Orientation : "auto";
         _cboDpi.SelectedItem = _cboDpi.Items.Contains(p.IppDefaults.Dpi.ToString(CultureInfo.InvariantCulture))
             ? p.IppDefaults.Dpi.ToString(CultureInfo.InvariantCulture)
@@ -578,6 +654,12 @@ public sealed class SettingsForm : Form
 
         existing.Name = string.IsNullOrWhiteSpace(_txtProfName.Text) ? "未命名 Profile" : _txtProfName.Text.Trim();
         existing.IppDefaults.PaperPreset = _cboPaper.SelectedItem?.ToString() ?? "A4";
+        existing.IppDefaults.CustomWidthMm = (double)_numCustomWidth.Value;
+        existing.IppDefaults.CustomHeightMm = (double)_numCustomHeight.Value;
+        existing.Layout ??= new PageLayoutOptions();
+        existing.Layout.ResizeMode = (_cboResizeMode.SelectedItem as ResizeModeItem)?.Mode ?? PageLayoutOptions.ResizeModePreserve;
+        existing.Layout.OffsetXMm = (double)_numOffsetX.Value;
+        existing.Layout.OffsetYMm = (double)_numOffsetY.Value;
         existing.IppDefaults.Orientation = _cboOrientation.SelectedItem?.ToString() ?? "auto";
         existing.IppDefaults.Dpi = int.TryParse(_cboDpi.SelectedItem?.ToString(), out var dpi) ? dpi : 300;
         existing.IppDefaults.ColorMode = _cboColor.SelectedItem?.ToString() ?? "color";
@@ -837,7 +919,20 @@ public sealed class SettingsForm : Form
         MessageBox.Show(this, "已重設為預設值。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
+    private void UpdateCustomPaperInputsState()
+    {
+        bool isCustom = PaperPresets.IsCustom(_cboPaper.SelectedItem?.ToString());
+        _numCustomWidth.Enabled = isCustom;
+        _numCustomHeight.Enabled = isCustom;
+        _cboResizeMode.Enabled = isCustom;
+    }
+
     private sealed record ProfileListItem(string Id, string Display)
+    {
+        public override string ToString() => Display;
+    }
+
+    private sealed record ResizeModeItem(string Mode, string Display)
     {
         public override string ToString() => Display;
     }

@@ -2,7 +2,7 @@ using PDFSaver.Core.Models;
 
 namespace PDFSaver.Core.Processing;
 
-public sealed record OutputSaveResult(bool Success, string? FinalPath, string? ErrorReason = null);
+public sealed record OutputSaveResult(bool Success, string? FinalPath, string? ErrorReason = null, long? FinalSizeBytes = null);
 
 /// <summary>
 /// Resolves naming collisions and writes validated PDFs atomically into the target profile folder.
@@ -32,9 +32,14 @@ public sealed class OutputService
         var tempDestPath = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
         try
         {
-            File.Copy(sourcePdfPath, tempDestPath, overwrite: true);
+            if (PdfGeometryService.NeedsTransform(profile))
+                PdfGeometryService.TransformToFile(sourcePdfPath, tempDestPath, profile);
+            else
+                File.Copy(sourcePdfPath, tempDestPath, overwrite: true);
+
+            long finalSizeBytes = new FileInfo(tempDestPath).Length;
             File.Move(tempDestPath, finalPath, overwrite: collisionMode == "overwrite");
-            return new OutputSaveResult(true, finalPath);
+            return new OutputSaveResult(true, finalPath, FinalSizeBytes: finalSizeBytes);
         }
         catch (Exception ex)
         {

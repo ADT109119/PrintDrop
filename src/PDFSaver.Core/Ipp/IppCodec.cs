@@ -206,7 +206,7 @@ public static class IppCodec
         var normalizedPath = printerPath.StartsWith('/') ? printerPath : "/" + printerPath;
         var uri = $"{scheme}://localhost:{port}{normalizedPath}";
 
-        var paperSpec = PaperPresets.Resolve(activeProfile.IppDefaults.PaperPreset);
+        var paperSpec = PaperPresets.Resolve(activeProfile.IppDefaults);
         string colorMode = string.Equals(activeProfile.IppDefaults.ColorMode, "gray", StringComparison.OrdinalIgnoreCase)
             ? "monochrome"
             : "color";
@@ -259,6 +259,11 @@ public static class IppCodec
 
         foreach (var preset in PaperPresets.All.Values)
             attrs.Add(Keyword("media-supported", preset.PwgMediaKeyword));
+
+        attrs.Add(Keyword("media-supported", "custom_min_10x10mm"));
+        attrs.Add(Keyword("media-supported", "custom_max_5000x5000mm"));
+        if (PaperPresets.IsCustom(activeProfile.IppDefaults.PaperPreset))
+            attrs.Add(Keyword("media-supported", paperSpec.PwgMediaKeyword));
 
         attrs.Add(Keyword("media-default", paperSpec.PwgMediaKeyword));
         attrs.Add(Keyword("media-ready", paperSpec.PwgMediaKeyword));

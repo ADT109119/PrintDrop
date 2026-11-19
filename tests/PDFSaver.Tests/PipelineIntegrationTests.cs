@@ -161,6 +161,65 @@ public sealed class PipelineIntegrationTests
     }
 
     [Fact]
+    public async Task EndToEndCustomPaperAndOffsetTransformsPdfAndRecordsFinalSize()
+    {
+        using var scope = new TempTestScope();
+        var active = scope.ProfileManager.GetActiveProfileSnapshot();
+        active.IppDefaults.PaperPreset = PaperPresets.CustomName;
+        active.IppDefaults.CustomWidthMm = 100.0;
+        active.IppDefaults.CustomHeightMm = 150.0;
+        active.Layout.ResizeMode = PageLayoutOptions.ResizeModeFit;
+        active.Layout.OffsetXMm = 4.0;
+        active.Layout.OffsetYMm = -3.0;
+        scope.ProfileManager.UpsertProfile(active);
+
+        var doneTcs = new TaskCompletionSource<JobRecord>(TaskCreationOptions.RunContinuationsAsynchronously);
+        scope.Pipeline.JobProcessed += r => doneTcs.TrySetResult(r);
+        scope.Pipeline.Start();
+
+        await using var listener = new IppListenerService(
+            scope.Paths, scope.ProfileManager, scope.HistoryStore, scope.Pipeline.EnqueueAsync, 0);
+        listener.Start();
+
+        using var http = new HttpClient();
+        var uri = $"http://127.0.0.1:{listener.BoundPort}{IppListenerService.PrinterEndpointPath}";
+
+        var getAttrs = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpGetPrinterAttributes, 1,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "zh-tw"),
+                IppCodec.Uri("printer-uri", uri),
+            }));
+        Assert.Equal("custom_profile_100x150mm", getAttrs.GetString("media-default"));
+
+        var resp = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpPrintJob, 2,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "zh-tw"),
+                IppCodec.Uri("printer-uri", uri),
+                IppCodec.Name("job-name", "TicketJob"),
+                IppCodec.Name("requesting-user-name", "alice"),
+                IppCodec.MimeMediaType("document-format", "application/pdf"),
+            },
+            document: TestPdfFactory.CreateValidPdfBytes(2, "Ticket")));
+        Assert.Equal(IppCodec.StatusOk, resp.OperationId);
+
+        var savedJob = await doneTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(JobStatus.Saved, savedJob.Status);
+        Assert.True(File.Exists(savedJob.OutputPath));
+        Assert.Equal(new FileInfo(savedJob.OutputPath!).Length, savedJob.FileSizeBytes);
+
+        using var opened = PdfDocument.Open(savedJob.OutputPath!);
+        Assert.Equal(2, opened.NumberOfPages);
+        Assert.Equal(100.0 * 72.0 / 25.4, opened.GetPage(1).Width, precision: 2);
+        Assert.Equal(150.0 * 72.0 / 25.4, opened.GetPage(1).Height, precision: 2);
+    }
+
+    [Fact]
     public async Task ChunkedAnd100ContinueThreeBurstAndRejectsAndRetriesWork()
     {
         using var scope = new TempTestScope();

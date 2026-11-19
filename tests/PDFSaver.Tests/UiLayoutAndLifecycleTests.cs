@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using PDFSaver.Core.Models;
 using PDFSaver.Core.SystemIntegration;
 using PDFSaver.Services;
 using PDFSaver.Tests.Helpers;
@@ -89,7 +90,41 @@ public sealed class UiLayoutAndLifecycleTests
                         Assert.True(lbl.Height >= pref.Height,
                             $"Label '{lbl.Text}' clipped vertically: Height={lbl.Height}, Preferred={pref.Height}");
                     }
+
+                    // Ensure scrollable right panels don't clip checkboxes or labels past their visible viewport width
+                    foreach (var panel in EnumerateAllControls(tab).OfType<Panel>().Where(p => p.AutoScroll))
+                    {
+                        foreach (Control child in EnumerateAllControls(panel))
+                        {
+                            if (child is CheckBox or Label)
+                            {
+                                var rightInScroll = panel.PointToClient(child.Parent!.PointToScreen(new Point(child.Right, child.Top))).X;
+                                Assert.True(rightInScroll <= panel.ClientSize.Width,
+                                    $"Control '{child.Text}' clipped on right inside scrollable panel: Right={rightInScroll}, ClientWidth={panel.ClientSize.Width}");
+                            }
+                        }
+                    }
                 }
+
+                // Verify Custom paper toggles Custom width/height and ResizeMode while Offset X/Y stay enabled
+                tabControl.SelectedIndex = 0;
+                Application.DoEvents();
+                var paperCombo = EnumerateAllControls(tabControl.TabPages[0])
+                    .OfType<ComboBox>()
+                    .First(c => c.Items.Contains(PaperPresets.CustomName));
+                var numControls = EnumerateAllControls(tabControl.TabPages[0]).OfType<NumericUpDown>().ToList();
+                var customWidthBox = numControls.First(n => n.DecimalPlaces == 1 && n.Maximum == (decimal)PaperPresets.MaxDimensionMm);
+                var offsetXBox = numControls.First(n => n.Minimum == -500m && n.Maximum == 500m);
+
+                paperCombo.SelectedItem = "A4";
+                Application.DoEvents();
+                Assert.False(customWidthBox.Enabled);
+                Assert.True(offsetXBox.Enabled);
+
+                paperCombo.SelectedItem = PaperPresets.CustomName;
+                Application.DoEvents();
+                Assert.True(customWidthBox.Enabled);
+                Assert.True(offsetXBox.Enabled);
 
                 form.Close();
             }

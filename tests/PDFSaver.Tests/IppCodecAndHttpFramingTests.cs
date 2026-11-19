@@ -44,6 +44,41 @@ public sealed class IppCodecAndHttpFramingTests
     }
 
     [Fact]
+    public async Task CustomPaperProfileReflectedInIppAttributes()
+    {
+        var profile = new PrintProfile
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            Name = "Custom Ticket",
+            IppDefaults = new IppDefaults
+            {
+                PaperPreset = PaperPresets.CustomName,
+                CustomWidthMm = 100.5,
+                CustomHeightMm = 150.0,
+            }
+        };
+
+        var attrs = IppCodec.BuildPrinterAttributes(
+            631, "/printers/PDFSaver", "PDF-Saver", null,
+            profile, "11111111-2222-3333-4444-555555555555", 0, 10);
+        var respBytes = IppCodec.BuildResponse(2, 0, 77, IppCodec.StatusOk,
+            extraGroupTag: IppCodec.GroupPrinter, extraGroupAttrs: attrs);
+
+        await using var ms = new MemoryStream(respBytes);
+        var parsed = await IppCodec.ReadRequestHeaderAsync(ms, CancellationToken.None);
+
+        var supported = parsed.Attributes
+            .Where(a => a.Name == "media-supported")
+            .Select(a => a.StringValue)
+            .ToList();
+
+        Assert.Equal("custom_profile_100.5x150mm", parsed.GetString("media-default"));
+        Assert.Contains("custom_profile_100.5x150mm", supported);
+        Assert.Contains("custom_min_10x10mm", supported);
+        Assert.Contains("custom_max_5000x5000mm", supported);
+    }
+
+    [Fact]
     public async Task Http11FramingDecodesChunkedStreamAndEnforcesMaxSize()
     {
         const string rawHttp =
