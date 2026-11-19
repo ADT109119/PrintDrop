@@ -23,8 +23,18 @@
 - `tools/spikes/SpikeRunner/Inspect.cs`：Spike B PDF/PS 嗅探器（解析 `/MediaBox` 尺寸與頁數、`/Count`、字型類型 `TYPE3`/`TYPE0`/`TTF`/`TYPE1`，以及檢視 `.ps` 檔前導行與 `%%` DSC 標頭）。
 - `tools/spikes/SpikeRunner/IppServer.cs`：Spike D 最小 RFC 8010/8011 相容 IPP 測試伺服器（`HttpListener`），支援 `Get-Printer-Attributes`、`Print-Job`、`Create-Job`、`Send-Document`、`Cancel-Job`、`Get-Job-Attributes`、`Get-Jobs`、`Validate-Job`，用於驗證 Microsoft IPP Class Driver 輸出格式與行為。
 
-## 本地依賴與暫存目錄（不納入 Git / 計畫建立）
+## Spike 測試樣本（`spike/fixtures/`）
+
+真實 Windows PSCRIPT5 驅動（`MS Publisher Color Printer`）輸出之 `.ps` 樣本與接收日誌（納入 Git 供後續單元／整合測試沿用）：
+
+- `spike/fixtures/spike-a/job-001_114325.ps`：Spike A 三連發第 1 份樣本（2 頁純文字，57,449 B）。
+- `spike/fixtures/spike-a/job-002_114325.ps`：Spike A 三連發第 2 份樣本（1 頁 CJK＋圖形，50,740 B）。
+- `spike/fixtures/spike-a/job-003_114326.ps`：Spike A 三連發第 3 份樣本（1 頁圖形，34,170 B）。
+- `spike/fixtures/spike-a/session.log`：Spike A 三連發 TCP listener 接收日誌。
+- `spike/fixtures/spike-b/landscape-text.ps`：Spike B 橫向 1 頁文字樣本（29,054 B）。
+- `spike/fixtures/spike-b/cjk100p.ps`：Spike B 100 頁 CJK＋圖形壓力樣本（2,332,642 B）。
+
+## 本地依賴與暫存目錄（不納入 Git）
 
 - `tools/vendor/gs/`（已 `.gitignore`）：Spike 驗證用固定版 Ghostscript（目前含 `gs-10.02.1/bin/gswin64c.exe`、`gsdll64.dll` 與 `VERSION.txt`；正式打包須替換為官方 `10.08.0+`）。
-- `spike/fixtures/`（將於 Spike A/B 執行時建立並提交）：真實 PSCRIPT5 驅動輸出的 `.ps` 測試樣本與 `session.log`。
 - `spike/out/`（已 `.gitignore`）：Spike 執行期間的暫存輸出、矩陣 PDF 與日誌檔。

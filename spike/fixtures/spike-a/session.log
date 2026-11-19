@@ -1,0 +1,3 @@
+CLOSED seq=001 bytes=57449 magic=%!PS tail=has-%%EOF+CtrlD dur=93ms file=job-001_114325.ps
+CLOSED seq=002 bytes=50740 magic=%!PS tail=has-%%EOF+CtrlD dur=22ms file=job-002_114325.ps
+CLOSED seq=003 bytes=34170 magic=%!PS tail=has-%%EOF+CtrlD dur=35ms file=job-003_114326.ps
