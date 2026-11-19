@@ -9,9 +9,11 @@
 
 ## 設計與計畫文件（`docs/`）
 
-- `docs/superpowers/specs/2026-10-21-pdf-saver-design.md`：PDF-Saver 設計規格書（rev3），涵蓋系統架構、安全邊界、Ghostscript 參數、Profile 模型、安裝提權模型、錯誤處理與 Spike 驗證項目。
+- `docs/superpowers/specs/2026-10-21-pdf-saver-design.md`：PDF-Saver 設計規格書（rev3，歷史基線），涵蓋早期 PS/Ghostscript 路線設計。
 - `docs/superpowers/specs/2026-10-28-spike-findings.md`：Spike A/B/C/D 實測數據紀錄與抓取架構決策閘報告（推薦改採 IPP 2.0 路線並撰寫 rev4 規格）。
+- `docs/superpowers/specs/2026-11-19-pdf-saver-design-rev4.md`：PDF-Saver 定案設計規格書（rev4，純 IPP 2.0 架構，免 Ghostscript 與免 `urlacl`）。
 - `docs/superpowers/plans/2026-10-28-spike-validation-plan.md`：Spike 驗證計畫（Plan 1），定義 Spike A/B/C/D 的執行步驟、`SpikeRunner` 測試工具實作與決策閘門。
+- `docs/superpowers/plans/2026-11-19-app-implementation-plan.md`：PDF-Saver 主程式實作計畫（Plan 2），分成 Milestone 1（Core + Tests）與 Milestone 2（WinForms UI + Installer + 實機驗收）。
 
 ## Spike 驗證工具（`tools/spikes/SpikeRunner/`）
 
