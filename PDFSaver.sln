@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFSaver.Core", "src\PDFSav
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFSaver.Tests", "tests\PDFSaver.Tests\PDFSaver.Tests.csproj", "{5498CACF-5604-43E4-B200-50D795C0F542}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PDFSaver", "src\PDFSaver\PDFSaver.csproj", "{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,6 +45,18 @@ Global
 		{5498CACF-5604-43E4-B200-50D795C0F542}.Release|x64.Build.0 = Release|Any CPU
 		{5498CACF-5604-43E4-B200-50D795C0F542}.Release|x86.ActiveCfg = Release|Any CPU
 		{5498CACF-5604-43E4-B200-50D795C0F542}.Release|x86.Build.0 = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|x64.Build.0 = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Debug|x86.Build.0 = Debug|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|x64.ActiveCfg = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|x64.Build.0 = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|x86.ActiveCfg = Release|Any CPU
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -50,5 +64,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{F6E250B2-4F31-442A-B279-0146E3DA59E4} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{5498CACF-5604-43E4-B200-50D795C0F542} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{61DAD2BD-53B6-49C0-A15E-240483EA4F0B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

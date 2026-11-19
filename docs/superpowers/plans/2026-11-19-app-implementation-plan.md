@@ -11,17 +11,17 @@
 
 ## Milestone 1: `PDFSaver.Core` 核心引擎 + `PDFSaver.Tests` 全套測試
 
-- [ ] **Task 1**: 建立 `PDFSaver.sln`、`src/PDFSaver.Core/PDFSaver.Core.csproj` 與 `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`（還原驗證 `Microsoft.Data.Sqlite 9.0.23`、`PdfPig 0.1.16`、`System.Management 9.0.0`、`System.Drawing.Common 9.0.0`、`xunit 2.9.3`）。
-- [ ] **Task 2**: 實作模型與設定／歷史儲存層（`AppSettings`、`PrintProfile`、`JobModels`、`AppPaths`、`ConfigStore`、`ProfileManager`、`HistoryStore` SQLite WAL）。
-- [ ] **Task 3**: 實作處理管線元件（`PdfValidator`、`NamingEngine`、`OutputService`、`RetentionService`）。
-- [ ] **Task 4**: 實作純 IPP 2.0 伺服器（`IppCodec`、`Http11Framing`、`IppListenerService`）。
-- [ ] **Task 5**: 實作 `JobPipeline`、`StartupRecovery` 與系統整合（`PrinterService`、`AutostartService`、`SingleInstanceGuard`）。
-- [ ] **Task 6**: 撰寫 `PDFSaver.Tests` 單元與整合測試並達成 `dotnet build` 0 警告 0 錯誤與 `dotnet test` 100% 通過；提交 Milestone 1 並交回 plan review。
+- [x] **Task 1**: 建立 `PDFSaver.sln`、`src/PDFSaver.Core/PDFSaver.Core.csproj` 與 `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`（還原驗證 `Microsoft.Data.Sqlite 9.0.23`、`PdfPig 0.1.16`、`System.Management 9.0.0`、`System.Drawing.Common 9.0.0`、`xunit 2.9.3`）。
+- [x] **Task 2**: 實作模型與設定／歷史儲存層（`AppSettings`、`PrintProfile`、`JobModels`、`AppPaths`、`ConfigStore`、`ProfileManager`、`HistoryStore` SQLite WAL）。
+- [x] **Task 3**: 實作處理管線元件（`PdfValidator`、`NamingEngine`、`OutputService`、`RetentionService`）。
+- [x] **Task 4**: 實作純 IPP 2.0 伺服器（`IppCodec`、`Http11Framing`、`IppListenerService`）。
+- [x] **Task 5**: 實作 `JobPipeline`、`StartupRecovery` 與系統整合（`PrinterService`、`AutostartService`、`SingleInstanceGuard`）。
+- [x] **Task 6**: 撰寫 `PDFSaver.Tests` 單元與整合測試並達成 `dotnet build` 0 警告 0 錯誤與 `dotnet test` 100% 通過；提交 Milestone 1 並交回 plan review。
 
 ---
 
 ## Milestone 2: `PDFSaver` WinForms UI + 自我提權安裝程式 + 實機驗收
 
-- [ ] **Task 7**: 建立 `src/PDFSaver` WinForms 專案、自我提權安裝引擎（`--install` / `--repair` / `--uninstall` + `%ProgramFiles%\PDFSaver\` 受保護自我複製 + WMI `AddByAdaptivePort` + `PrintDocument` 1 頁自測）。
-- [ ] **Task 8**: 實作系統托盤圖示、主視窗（歷史清單、搜尋、右鍵選單、失敗改夾重試）、設定視窗（Profile CRUD + 命名即時預覽 + 一般分頁安裝狀態管理）。
-- [ ] **Task 9**: 實機安裝測試、真實 Windows 列印端對端驗證、single-file self-contained 發佈（`win-x64`）與完整測試通過確認。
+- [x] **Task 7**: 建立 `src/PDFSaver` WinForms 專案、自我提權安裝引擎（`--install` / `--repair` / `--uninstall` + `%ProgramFiles%\PDFSaver\` 受保護自我複製 + WMI `AddByAdaptivePort` + `PrintDocument` 1 頁自測）。
+- [x] **Task 8**: 實作系統托盤圖示、主視窗（歷史清單、搜尋、右鍵選單、失敗改夾重試）、設定視窗（Profile CRUD + 命名即時預覽 + 一般分頁安裝狀態管理）。
+- [ ] **Task 9**: 實機安裝測試、真實 Windows 列印端對端驗證、single-file self-contained 發佈（`win-x64` 已發佈驗證 `publish/win-x64/PDFSaver.exe` 與全套測試通過；UAC 提權實機安裝待使用者執行）。

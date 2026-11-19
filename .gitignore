@@ -3,4 +3,5 @@ obj/
 .vs/
 /tools/vendor/
 /spike/out/
+/publish/
 *.user

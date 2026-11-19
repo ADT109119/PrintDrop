@@ -4,8 +4,9 @@
 
 ## 根目錄（`D:\Project\PDFPrinter\`）
 
-- `.gitignore`：Git 忽略規則（忽略 `bin/`、`obj/`、`.vs/`、`/tools/vendor/`、`/spike/out/`、`*.user`）。
-- `PDFSaver.sln`：PDF-Saver 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core` 與 `PDFSaver.Tests`）。
+- `.gitignore`：Git 忽略規則（忽略 `bin/`、`obj/`、`.vs/`、`/tools/vendor/`、`/spike/out/`、`/publish/`、`*.user`）。
+- `PDFSaver.sln`：PDF-Saver 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core`、`PDFSaver` 與 `PDFSaver.Tests`）。
+- `README.md`：專案使用說明、命名 Token、安全揭露與建置發佈指令。
 - `project-structure.md`：整體專案檔案架構與功能說明文件（本檔）。
 
 ## 設計與計畫文件（`docs/`）
@@ -15,6 +16,18 @@
 - `docs/superpowers/specs/2026-11-19-pdf-saver-design-rev4.md`：PDF-Saver 定案設計規格書（rev4，純 IPP 2.0 架構，免 Ghostscript 與免 `urlacl`）。
 - `docs/superpowers/plans/2026-10-28-spike-validation-plan.md`：Spike 驗證計畫（Plan 1），定義 Spike A/B/C/D 的執行步驟、`SpikeRunner` 測試工具實作與決策閘門。
 - `docs/superpowers/plans/2026-11-19-app-implementation-plan.md`：PDF-Saver 主程式實作計畫（Plan 2），分成 Milestone 1（Core + Tests）與 Milestone 2（WinForms UI + Installer + 實機驗收）。
+
+## 桌面應用程式（`src/PDFSaver/`）
+
+- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows`）WinForms 應用程式專案檔（`WinExe`、PerMonitorV2 高 DPI、引用 `PDFSaver.Core`）。
+- `src/PDFSaver/Program.cs`：`[STAThread]` 進入點，分派提權安裝動詞（`--install` / `--repair` / `--uninstall`）、單實例檢查與喚醒，以及托盤常駐啟動。
+- `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PDFSaver\logs\pdfsaver-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
+- `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PDFSaver\`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
+- `src/PDFSaver/Services/AppRuntime.cs`：組合並管理 `ProfileManager`、`HistoryStore`、`JobPipeline`、`StartupRecovery` 與 `IppListenerService` 生命週期與錯誤狀態。
+- `src/PDFSaver/UI/AppIcons.cs`：以 GDI+ 動態繪製系統托盤與視窗圖示（正常／警告狀態）。
+- `src/PDFSaver/UI/TrayApplicationContext.cs`：系統托盤常駐控制、右鍵切換 Profile、可點擊氣球通知與安全結束清理。
+- `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、搜尋與狀態過濾、雙擊開啟、右鍵功能表與失敗改選資料夾重試）。
+- `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／即時命名預覽／永久刪除確認；一般分頁自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入）。
 
 ## 核心程式庫（`src/PDFSaver.Core/`）
 
@@ -77,3 +90,4 @@
 
 - `tools/vendor/gs/`（已 `.gitignore`）：Spike 驗證用固定版 Ghostscript（目前含 `gs-10.02.1/bin/gswin64c.exe`、`gsdll64.dll` 與 `VERSION.txt`；正式打包須替換為官方 `10.08.0+`）。
 - `spike/out/`（已 `.gitignore`）：Spike 執行期間的暫存輸出、矩陣 PDF 與日誌檔。
+- `publish/`（已 `.gitignore`）：`dotnet publish` 單一執行檔輸出目錄（如 `publish/win-x64/PDFSaver.exe`）。
