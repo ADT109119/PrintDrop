@@ -5,6 +5,7 @@
 ## 根目錄（`D:\Project\PDFPrinter\`）
 
 - `.gitignore`：Git 忽略規則（忽略 `bin/`、`obj/`、`.vs/`、`/tools/vendor/`、`/spike/out/`、`*.user`）。
+- `PDFSaver.sln`：PDF-Saver 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core` 與 `PDFSaver.Tests`）。
 - `project-structure.md`：整體專案檔案架構與功能說明文件（本檔）。
 
 ## 設計與計畫文件（`docs/`）
@@ -14,6 +15,41 @@
 - `docs/superpowers/specs/2026-11-19-pdf-saver-design-rev4.md`：PDF-Saver 定案設計規格書（rev4，純 IPP 2.0 架構，免 Ghostscript 與免 `urlacl`）。
 - `docs/superpowers/plans/2026-10-28-spike-validation-plan.md`：Spike 驗證計畫（Plan 1），定義 Spike A/B/C/D 的執行步驟、`SpikeRunner` 測試工具實作與決策閘門。
 - `docs/superpowers/plans/2026-11-19-app-implementation-plan.md`：PDF-Saver 主程式實作計畫（Plan 2），分成 Milestone 1（Core + Tests）與 Milestone 2（WinForms UI + Installer + 實機驗收）。
+
+## 核心程式庫（`src/PDFSaver.Core/`）
+
+- `src/PDFSaver.Core/PDFSaver.Core.csproj`：.NET 9（`net9.0-windows`）核心程式庫專案，引用 `Microsoft.Data.Sqlite`、`PdfPig`、`System.Management` 與 `System.Drawing.Common`。
+- `src/PDFSaver.Core/Models/AppSettings.cs`：全域應用程式設定與匯出／匯入設定包模型（`AppSettings`、`SettingsBundle`）。
+- `src/PDFSaver.Core/Models/PrintProfile.cs`：GUID 主鍵 Profile 模型（`PrintProfile`、`IppDefaults`、`OutputOptions`、`NamingOptions`、`RetentionOptions`）與 PWG 紙張預設對應表（`PaperPresets`）。
+- `src/PDFSaver.Core/Models/JobModels.cs`：列印工作狀態機列舉（`JobStatus`）、IPP 工作屬性中繼資料（`IppJobMetadata`）、`JobRecord`、`HistoryEntry` 與 `PdfValidationResult`。
+- `src/PDFSaver.Core/Storage/AppPaths.cs`：解析使用者設定目錄（`%APPDATA%\PDFSaver`）、系統工作區（`%ProgramData%\PDFSaver`）與受保護安裝目錄（`%ProgramFiles%\PDFSaver`）。
+- `src/PDFSaver.Core/Storage/ConfigStore.cs`：崩潰安全（`.tmp` 原子替換）之 `settings.json`、`profiles\<guid>.json` 與匯出／匯入 bundle 讀寫服務。
+- `src/PDFSaver.Core/Storage/ProfileManager.cs`：執行緒安全之 Profile GUID CRUD、預設值初始化、深層快照與設定更新通知。
+- `src/PDFSaver.Core/Storage/HistoryStore.cs`：SQLite WAL 資料庫（`jobs`、`history`、`seq_counters`），支援 `BEGIN IMMEDIATE` 每日流水號遞增、歷史查詢、狀態更新與外部刪除對帳（`PurgedExternal`）。
+- `src/PDFSaver.Core/Processing/PdfValidator.cs`：檢驗 `%PDF-` 檔頭並使用 `PdfPig` 驗證結構與讀取精準頁數。
+- `src/PDFSaver.Core/Processing/NamingEngine.cs`：展開命名 token（含 `{yyyy-MM-dd}`、`{HHmmss}`、`{seq:000}`、`{doc}`、`{user}`、`{profile}`、`{pages}`、`{n}`）、嚴格 Windows 檔名淨化、保留裝置名稱防護與 `maxPathChars` 裁切。
+- `src/PDFSaver.Core/Processing/OutputService.cs`：處理檔名碰撞策略（`append` / `overwrite` / `fail`）與跨磁碟區原子寫入目標資料夾。
+- `src/PDFSaver.Core/Processing/RetentionService.cs`：僅針對 `HistoryStore` 在案檔案執行保留修剪（資源回收筒 `SHFileOperationW` 或永久刪除）、已刪 Profile 全域回退修剪與 `failed\` 暫存檔清理。
+- `src/PDFSaver.Core/Ipp/IppCodec.cs`：RFC 8010/8011 二進位編解碼器與 Windows 11 IPP Class Driver / Mopria 印表機屬性建構器。
+- `src/PDFSaver.Core/Ipp/Http11Framing.cs`：基於 `NetworkStream` 的低記憶體 HTTP/1.1 framing（支援 `Content-Length`、`Transfer-Encoding: chunked`、`Expect: 100-continue` 與大小上限即時中斷）。
+- `src/PDFSaver.Core/Ipp/IppListenerService.cs`：本機回環 `TcpListener` IPP 2.0 伺服器（免 `urlacl`），串流接收原生 PDF、隔離非 PDF 至 `rejected\`、記錄超大失敗與派送工作至管線。
+- `src/PDFSaver.Core/Pipeline/JobPipeline.cs`：單一消費者 `Channel` 串行處理管線（`Received → Validated → Saved | Failed`），支援失敗改選資料夾重試。
+- `src/PDFSaver.Core/Pipeline/StartupRecovery.cs`：啟動時對帳未完成暫存工作續跑、外部刪除對帳與保留／失敗清理。
+- `src/PDFSaver.Core/SystemIntegration/PrinterService.cs`：使用 WMI `root\StandardCimv2` `MSFT_Printer.AddByAdaptivePort` 安裝 IPP 印表機，及 `Win32_Printer`／`Win32_PrintJob`／`winspool.drv`（`JOB_CONTROL_RESTART=4`、`JOB_CONTROL_DELETE=5`）佇列讀控與 1 頁列印自測。
+- `src/PDFSaver.Core/SystemIntegration/AutostartService.cs`：`HKCU\...\Run` 開機自啟登錄檔管理。
+- `src/PDFSaver.Core/SystemIntegration/SingleInstanceGuard.cs`：`Local\PDFSaver.SingleInstance` Mutex 單實例保護與 NamedPipe 視窗喚醒機制。
+
+## 測試套件（`tests/PDFSaver.Tests/`）
+
+- `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`：xUnit 測試專案檔。
+- `tests/PDFSaver.Tests/Helpers/TestPdfFactory.cs`：產生可被 `PdfPig` 解析之合法多頁 PDF 測試資料與隔離暫存測試環境 `TempTestScope`。
+- `tests/PDFSaver.Tests/NamingEngineTests.cs`：命名 token 展開、空模板回退、Windows 非法字元／保留名稱淨化、路徑長度裁切與預覽測試。
+- `tests/PDFSaver.Tests/ProfileAndConfigTests.cs`：Profile GUID CRUD、深層快照隔離、末筆刪除保護與設定匯出／匯入往返測試。
+- `tests/PDFSaver.Tests/HistoryStoreTests.cs`：SQLite WAL 模式驗證、併發 `NextSequence` 連續性、歷史搜尋過濾與外部刪除對帳測試。
+- `tests/PDFSaver.Tests/PdfValidatorAndOutputTests.cs`：有效／空檔／損壞／非 PDF 驗證與 `append`／`overwrite`／`fail`／缺失資料夾寫入測試。
+- `tests/PDFSaver.Tests/RetentionServiceTests.cs`：數量／天數保留修剪、絕不觸碰外部未記錄檔案驗證、已刪 Profile 全域回退與 `failed\` 清理測試。
+- `tests/PDFSaver.Tests/IppCodecAndHttpFramingTests.cs`：IPP 多屬性編解碼、Profile 動態反映至 IPP 屬性、HTTP chunked 解碼與大小上限強制中斷測試。
+- `tests/PDFSaver.Tests/PipelineIntegrationTests.cs`：本機回環真實 IPP 端對端整合測試（標準與 chunked + `100-continue`、三連發、非 PDF 隔離、大小超限、缺夾失敗與改夾重試、當機恢復）。
 
 ## Spike 驗證工具（`tools/spikes/SpikeRunner/`）
 
