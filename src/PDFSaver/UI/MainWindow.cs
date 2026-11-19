@@ -71,11 +71,18 @@ public sealed class MainWindow : Form
         });
 
         // Filter bar
-        var filterPanel = new Panel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(8, 6, 8, 6) };
-        var lblSearch = new Label { Text = "搜尋：", AutoSize = true, Location = new Point(8, 10) };
-        _searchBox = new TextBox { PlaceholderText = "檔名、來源文件、Profile、路徑...", Location = new Point(54, 7), Width = 300 };
-        var lblStatus = new Label { Text = "狀態：", AutoSize = true, Location = new Point(372, 10) };
-        _statusFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(418, 7), Width = 160 };
+        var filterPanel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            Padding = new Padding(8, 6, 8, 6)
+        };
+        var lblSearch = new Label { Text = "搜尋：", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        _searchBox = new TextBox { PlaceholderText = "檔名、來源文件、Profile、路徑...", Width = 300, Margin = new Padding(0, 3, 16, 3) };
+        var lblStatus = new Label { Text = "狀態：", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        _statusFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new Padding(0, 3, 0, 3) };
         _statusFilter.Items.AddRange(new object[] { "全部", "Saved", "Failed", "Cancelled", "Purged", "PurgedExternal" });
         _statusFilter.SelectedIndex = 0;
         filterPanel.Controls.AddRange(new Control[] { lblSearch, _searchBox, lblStatus, _statusFilter });

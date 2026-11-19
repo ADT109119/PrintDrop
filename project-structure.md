@@ -23,11 +23,11 @@
 - `src/PDFSaver/Program.cs`：`[STAThread]` 進入點，分派提權安裝動詞（`--install` / `--repair` / `--uninstall`）、單實例檢查與喚醒，以及托盤常駐啟動。
 - `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PDFSaver\logs\pdfsaver-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
 - `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PDFSaver\`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
-- `src/PDFSaver/Services/AppRuntime.cs`：組合並管理 `ProfileManager`、`HistoryStore`、`JobPipeline`、`StartupRecovery` 與 `IppListenerService` 生命週期與錯誤狀態。
+- `src/PDFSaver/Services/AppRuntime.cs`：組合並管理 `ProfileManager`、`HistoryStore`、`JobPipeline`、`StartupRecovery` 與 `IppListenerService` 生命週期與錯誤狀態（支援測試用可選 `pathsOverride`）。
 - `src/PDFSaver/UI/AppIcons.cs`：以 GDI+ 動態繪製系統托盤與視窗圖示（正常／警告狀態）。
-- `src/PDFSaver/UI/TrayApplicationContext.cs`：系統托盤常駐控制、右鍵切換 Profile、可點擊氣球通知與安全結束清理。
-- `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、搜尋與狀態過濾、雙擊開啟、右鍵功能表與失敗改選資料夾重試）。
-- `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／即時命名預覽／永久刪除確認；一般分頁自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入）。
+- `src/PDFSaver/UI/TrayApplicationContext.cs`：系統托盤常駐控制、右鍵切換 Profile、可點擊氣球通知、設定視窗關閉／重開生命週期與安全結束清理。
+- `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、自動換行搜尋與狀態過濾列、雙擊開啟、右鍵功能表與失敗改選資料夾重試）。
+- `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／即時命名預覽／永久刪除確認；一般分頁自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入，採用自適應版面避免文字遮擋）。
 
 ## 核心程式庫（`src/PDFSaver.Core/`）
 
@@ -54,7 +54,7 @@
 
 ## 測試套件（`tests/PDFSaver.Tests/`）
 
-- `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`：xUnit 測試專案檔。
+- `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`：xUnit 測試專案檔（啟用 `UseWindowsForms` 並引用 `PDFSaver.Core` 與 `PDFSaver`）。
 - `tests/PDFSaver.Tests/Helpers/TestPdfFactory.cs`：產生可被 `PdfPig` 解析之合法多頁 PDF 測試資料與隔離暫存測試環境 `TempTestScope`。
 - `tests/PDFSaver.Tests/NamingEngineTests.cs`：命名 token 展開、空模板回退、Windows 非法字元／保留名稱淨化、路徑長度裁切與預覽測試。
 - `tests/PDFSaver.Tests/ProfileAndConfigTests.cs`：Profile GUID CRUD、深層快照隔離、末筆刪除保護與設定匯出／匯入往返測試。
@@ -63,6 +63,7 @@
 - `tests/PDFSaver.Tests/RetentionServiceTests.cs`：數量／天數保留修剪、絕不觸碰外部未記錄檔案驗證、已刪 Profile 全域回退與 `failed\` 清理測試。
 - `tests/PDFSaver.Tests/IppCodecAndHttpFramingTests.cs`：IPP 多屬性編解碼、Profile 動態反映至 IPP 屬性、HTTP chunked 解碼與大小上限強制中斷測試。
 - `tests/PDFSaver.Tests/PipelineIntegrationTests.cs`：本機回環真實 IPP 端對端整合測試（標準與 chunked + `100-continue`、三連發、非 PDF 隔離、大小超限、缺夾失敗與改夾重試、當機恢復）。
+- `tests/PDFSaver.Tests/UiLayoutAndLifecycleTests.cs`：STA WinForms UI 回歸測試（驗證 `SettingsForm` 兩分頁所有按鈕／核取方塊／標籤均未裁切，以及托盤非強制與主視窗強制路徑關閉後皆可重新開啟）。
 
 ## Spike 驗證工具（`tools/spikes/SpikeRunner/`）
 

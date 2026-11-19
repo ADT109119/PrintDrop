@@ -38,9 +38,9 @@ public sealed class AppRuntime : IAsyncDisposable
     public event Action<string>? NonPdfRejected;
     public event Action? StatusChanged;
 
-    public AppRuntime()
+    public AppRuntime(AppPaths? pathsOverride = null)
     {
-        var basePaths = new AppPaths();
+        var basePaths = pathsOverride ?? new AppPaths();
         ConfigStore = new ConfigStore(basePaths);
         ProfileManager = new ProfileManager(ConfigStore);
 

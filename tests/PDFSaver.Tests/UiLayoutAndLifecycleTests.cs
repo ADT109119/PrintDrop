@@ -1,0 +1,160 @@
+using System.Drawing;
+using System.Windows.Forms;
+using PDFSaver.Core.SystemIntegration;
+using PDFSaver.Services;
+using PDFSaver.Tests.Helpers;
+using PDFSaver.UI;
+using Xunit;
+
+namespace PDFSaver.Tests;
+
+public sealed class UiLayoutAndLifecycleTests
+{
+    private static void RunOnStaThread(Action action)
+    {
+        Exception? captured = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Application.EnableVisualStyles();
+                SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                action();
+            }
+            catch (Exception ex)
+            {
+                captured = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (captured != null)
+            throw new AggregateException("STA UI test failed", captured);
+    }
+
+    private static IEnumerable<Control> EnumerateAllControls(Control root)
+    {
+        foreach (Control c in root.Controls)
+        {
+            yield return c;
+            foreach (var child in EnumerateAllControls(c))
+                yield return child;
+        }
+    }
+
+    [Fact]
+    public void SettingsFormButtonsAndCheckBoxesAreNeverClippedOnBothTabs()
+    {
+        using var scope = new TempTestScope();
+        RunOnStaThread(() =>
+        {
+            var runtime = new AppRuntime(scope.Paths);
+            try
+            {
+                using var form = new SettingsForm(runtime);
+                form.Show();
+                var tabControl = EnumerateAllControls(form).OfType<TabControl>().Single();
+
+                foreach (TabPage tab in tabControl.TabPages)
+                {
+                    tabControl.SelectedTab = tab;
+                    tab.PerformLayout();
+                    Application.DoEvents();
+
+                    foreach (var cb in EnumerateAllControls(tab).OfType<CheckBox>())
+                    {
+                        Assert.True(cb.AutoSize, $"CheckBox '{cb.Text}' must have AutoSize=true.");
+                        var pref = cb.GetPreferredSize(Size.Empty);
+                        Assert.True(cb.Width >= pref.Width,
+                            $"CheckBox '{cb.Text}' clipped horizontally: Width={cb.Width}, Preferred={pref.Width}");
+                        Assert.True(cb.Height >= pref.Height,
+                            $"CheckBox '{cb.Text}' clipped vertically: Height={cb.Height}, Preferred={pref.Height}");
+                    }
+
+                    foreach (var btn in EnumerateAllControls(tab).OfType<Button>())
+                    {
+                        var pref = btn.GetPreferredSize(Size.Empty);
+                        Assert.True(btn.Width >= pref.Width,
+                            $"Button '{btn.Text}' clipped horizontally: Width={btn.Width}, Preferred={pref.Width}");
+                        Assert.True(btn.Height >= pref.Height,
+                            $"Button '{btn.Text}' clipped vertically: Height={btn.Height}, Preferred={pref.Height}");
+                    }
+
+                    foreach (var lbl in EnumerateAllControls(tab).OfType<Label>())
+                    {
+                        var constraint = lbl.MaximumSize.Width > 0 ? new Size(lbl.MaximumSize.Width, 0) : Size.Empty;
+                        var pref = lbl.GetPreferredSize(constraint);
+                        Assert.True(lbl.Height >= pref.Height,
+                            $"Label '{lbl.Text}' clipped vertically: Height={lbl.Height}, Preferred={pref.Height}");
+                    }
+                }
+
+                form.Close();
+            }
+            finally
+            {
+                runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        });
+    }
+
+    [Fact]
+    public void SettingsFormCanBeClosedAndReopenedFromBothTrayAndMainWindow()
+    {
+        using var scope = new TempTestScope();
+        RunOnStaThread(() =>
+        {
+            var runtime = new AppRuntime(scope.Paths);
+            using var guard = new SingleInstanceGuard();
+            using var tray = new TrayApplicationContext(runtime, guard, startMinimized: true);
+            try
+            {
+                // 1. Modeless from tray (MainWindow hidden): open -> close -> reopen
+                tray.ShowSettingsForm();
+                Application.DoEvents();
+                var firstModeless = Application.OpenForms.OfType<SettingsForm>().Single();
+                Assert.True(firstModeless.Visible);
+                firstModeless.Close();
+                Application.DoEvents();
+                Assert.Empty(Application.OpenForms.OfType<SettingsForm>());
+
+                tray.ShowSettingsForm();
+                Application.DoEvents();
+                var secondModeless = Application.OpenForms.OfType<SettingsForm>().Single();
+                Assert.True(secondModeless.Visible);
+                Assert.NotSame(firstModeless, secondModeless);
+                secondModeless.Close();
+                Application.DoEvents();
+
+                // 2. Modal from MainWindow (ShowDialog path): open -> close -> reopen
+                tray.ShowMainWindow();
+                Application.DoEvents();
+
+                for (int round = 0; round < 2; round++)
+                {
+                    bool sawOpen = false;
+                    using var closeTimer = new System.Windows.Forms.Timer { Interval = 50 };
+                    closeTimer.Tick += (_, _) =>
+                    {
+                        var open = Application.OpenForms.OfType<SettingsForm>().FirstOrDefault();
+                        if (open != null)
+                        {
+                            sawOpen = open.Visible;
+                            closeTimer.Stop();
+                            open.Close();
+                        }
+                    };
+                    closeTimer.Start();
+                    tray.ShowSettingsForm();
+                    Assert.True(sawOpen, $"Modal SettingsForm failed to open on round {round + 1}.");
+                }
+            }
+            finally
+            {
+                runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        });
+    }
+}

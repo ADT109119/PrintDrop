@@ -52,9 +52,9 @@ public sealed class SettingsForm : Form
 
         Text = "PDF-Saver — 設定";
         Icon = AppIcons.CreateNormalIcon();
-        Size = new Size(860, 640);
-        MinimumSize = new Size(780, 560);
-        StartPosition = FormStartPosition.CenterParent;
+        Size = new Size(940, 700);
+        MinimumSize = new Size(860, 620);
+        StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.Sizable;
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
@@ -73,21 +73,49 @@ public sealed class SettingsForm : Form
         RefreshPrinterStatus();
     }
 
+    private static Button CreateButton(string text, int minWidth = 96, int minHeight = 32) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        MinimumSize = new Size(minWidth, minHeight),
+        Padding = new Padding(10, 4, 10, 4),
+        Margin = new Padding(0, 0, 8, 6),
+    };
+
     private void BuildProfilesTab(TabPage page)
     {
-        var split = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 220, FixedPanel = FixedPanel.Panel1 };
-        page.Controls.Add(split);
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        page.Controls.Add(layout);
 
         // Left: profile list + buttons
-        var leftPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var leftPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), Margin = new Padding(0) };
         _profileList.Dock = DockStyle.Fill;
         _profileList.SelectedIndexChanged += (_, _) => OnSelectedProfileChanged();
 
-        var leftButtons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 72, FlowDirection = FlowDirection.LeftToRight };
-        var btnAdd = new Button { Text = "新增", Width = 62 };
-        var btnDup = new Button { Text = "複製", Width = 62 };
-        var btnDel = new Button { Text = "刪除", Width = 62 };
-        var btnSetActive = new Button { Text = "設為目前使用", Width = 194 };
+        var leftButtons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+        var btnAdd = CreateButton("新增", 68, 30);
+        var btnDup = CreateButton("複製", 68, 30);
+        var btnDel = CreateButton("刪除", 68, 30);
+        var btnSetActive = CreateButton("設為目前使用", 218, 32);
         btnAdd.Click += (_, _) => AddNewProfile();
         btnDup.Click += (_, _) => DuplicateSelectedProfile();
         btnDel.Click += (_, _) => DeleteSelectedProfile();
@@ -96,28 +124,34 @@ public sealed class SettingsForm : Form
 
         leftPanel.Controls.Add(_profileList);
         leftPanel.Controls.Add(leftButtons);
-        split.Panel1.Controls.Add(leftPanel);
+        layout.Controls.Add(leftPanel, 0, 0);
 
         // Right: scrollable editor
-        var rightScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12) };
+        var rightScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12), Margin = new Padding(0) };
         var table = new TableLayoutPanel
         {
             AutoSize = true,
             Dock = DockStyle.Top,
             ColumnCount = 3,
-            Padding = new Padding(4),
+            Padding = new Padding(4, 4, 16, 12),
         };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         int r = 0;
         void AddRow(string label, Control ctrl, Control? extra = null)
         {
             table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            table.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 8, 6) }, 0, r);
+            table.Controls.Add(new Label
+            {
+                Text = label,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 7, 10, 7)
+            }, 0, r);
             ctrl.Dock = DockStyle.Fill;
-            ctrl.Margin = new Padding(0, 3, 6, 3);
+            ctrl.Margin = new Padding(0, 4, 8, 4);
             if (extra == null)
             {
                 table.Controls.Add(ctrl, 1, r);
@@ -126,7 +160,7 @@ public sealed class SettingsForm : Form
             else
             {
                 table.Controls.Add(ctrl, 1, r);
-                extra.Dock = DockStyle.Fill;
+                extra.Anchor = AnchorStyles.Left;
                 extra.Margin = new Padding(0, 2, 0, 2);
                 table.Controls.Add(extra, 2, r);
             }
@@ -164,7 +198,7 @@ public sealed class SettingsForm : Form
         table.SetColumnSpan(lblIppNote, 2);
         r++;
 
-        var btnBrowse = new Button { Text = "瀏覽..." };
+        var btnBrowse = CreateButton("瀏覽...", 88, 28);
         btnBrowse.Click += (_, _) =>
         {
             using var dlg = new FolderBrowserDialog { SelectedPath = _txtFolder.Text };
@@ -190,6 +224,7 @@ public sealed class SettingsForm : Form
 
         _lblPreview.ForeColor = Color.FromArgb(20, 90, 160);
         _lblPreview.AutoSize = true;
+        _lblPreview.MaximumSize = new Size(460, 0);
         AddRow("檔名預覽：", _lblPreview);
 
         _cboCollision.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -202,6 +237,9 @@ public sealed class SettingsForm : Form
         AddRow("最大路徑字元：", _numMaxPath);
 
         _chkRetEnabled.Text = "啟用保留策略（僅修剪本程式歷史紀錄之檔案，絕不觸碰外部檔案）";
+        _chkRetEnabled.AutoSize = true;
+        _chkRetEnabled.MaximumSize = new Size(480, 0);
+        _chkRetEnabled.Margin = new Padding(0, 6, 0, 6);
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.Controls.Add(_chkRetEnabled, 1, r);
         table.SetColumnSpan(_chkRetEnabled, 2);
@@ -220,105 +258,164 @@ public sealed class SettingsForm : Form
         _cboRetMode.SelectedIndexChanged += (_, _) => ConfirmPermanentDeleteIfSelected(_cboRetMode);
         AddRow("清理方式：", _cboRetMode);
 
-        var btnSaveProfile = new Button { Text = "儲存此 Profile", Height = 34, Width = 160, Margin = new Padding(0, 12, 0, 6) };
+        var btnSaveProfile = CreateButton("儲存此 Profile", 160, 34);
+        btnSaveProfile.Margin = new Padding(0, 12, 0, 6);
         btnSaveProfile.Click += (_, _) => SaveCurrentProfile();
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.Controls.Add(btnSaveProfile, 1, r);
 
         rightScroll.Controls.Add(table);
-        split.Panel2.Controls.Add(rightScroll);
+        layout.Controls.Add(rightScroll, 1, 0);
     }
 
     private void BuildGeneralTab(TabPage page)
     {
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(14) };
-        var panel = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 2 };
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+        var panel = new TableLayoutPanel
+        {
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            ColumnCount = 2,
+            Padding = new Padding(4, 4, 16, 12)
+        };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         int r = 0;
         void AddRow(string label, Control ctrl)
         {
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panel.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 8, 6) }, 0, r);
-            ctrl.Margin = new Padding(0, 3, 0, 3);
-            if (ctrl is TextBox) ctrl.Width = 280;
+            panel.Controls.Add(new Label
+            {
+                Text = label,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 7, 12, 7)
+            }, 0, r);
+            ctrl.Margin = new Padding(0, 4, 0, 4);
+            if (ctrl is TextBox) ctrl.Width = 300;
             panel.Controls.Add(ctrl, 1, r);
             r++;
         }
 
         _chkAutostart.Text = "登入 Windows 時自動啟動（HKCU Run）";
+        _chkAutostart.AutoSize = true;
+        _chkAutostart.Margin = new Padding(0, 5, 0, 5);
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(_chkAutostart, 1, r++);
 
         _chkBalloon.Text = "列印完成／失敗時顯示系統托盤通知";
+        _chkBalloon.AutoSize = true;
+        _chkBalloon.Margin = new Padding(0, 5, 0, 5);
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(_chkBalloon, 1, r++);
 
         _numPort.Minimum = 1;
         _numPort.Maximum = 65535;
+        _numPort.Width = 110;
         AddRow("本機 IPP 監聽埠號：", _numPort);
         AddRow("虛擬印表機名稱：", _txtPrinterName);
 
         _numMaxJobMb.Minimum = 1;
         _numMaxJobMb.Maximum = 2048;
+        _numMaxJobMb.Width = 110;
         AddRow("單工作大小上限 (MB)：", _numMaxJobMb);
 
         _numFailedDays.Minimum = 0;
         _numFailedDays.Maximum = 3650;
+        _numFailedDays.Width = 110;
         AddRow("失敗 PDF 留存天數：", _numFailedDays);
 
         _numFailedMax.Minimum = 1;
         _numFailedMax.Maximum = 5000;
+        _numFailedMax.Width = 110;
         AddRow("失敗 PDF 留存上限：", _numFailedMax);
 
-        var failedActions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
-        var btnClearFailed = new Button { Text = "立即清除失敗留存", AutoSize = true };
+        var failedActions = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            MaximumSize = new Size(640, 0)
+        };
+        var btnClearFailed = CreateButton("立即清除失敗留存", 145, 32);
         btnClearFailed.Click += (_, _) => ClearFailedFiles();
         var lblSensitive = new Label
         {
             Text = "安全提示：failed\\ 內含未加密的列印文件內容，請視需求定期清除。",
             ForeColor = Color.Firebrick,
             AutoSize = true,
-            Margin = new Padding(8, 6, 0, 0)
+            MaximumSize = new Size(560, 0),
+            Margin = new Padding(4, 7, 0, 4)
         };
         failedActions.Controls.AddRange(new Control[] { btnClearFailed, lblSensitive });
         AddRow("失敗留存管理：", failedActions);
 
         _chkFallbackEnabled.Text = "對已刪除 Profile 之歷史檔案套用全域保留回退";
+        _chkFallbackEnabled.AutoSize = true;
+        _chkFallbackEnabled.MaximumSize = new Size(620, 0);
+        _chkFallbackEnabled.Margin = new Padding(0, 6, 0, 6);
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(_chkFallbackEnabled, 1, r++);
 
-        var fbPanel = new FlowLayoutPanel { AutoSize = true };
+        var fbPanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true
+        };
         _numFallbackFiles.Maximum = 100000;
+        _numFallbackFiles.Width = 90;
         _numFallbackDays.Maximum = 3650;
+        _numFallbackDays.Width = 90;
         _cboFallbackMode.DropDownStyle = ComboBoxStyle.DropDownList;
+        _cboFallbackMode.Width = 110;
         _cboFallbackMode.Items.AddRange(new object[] { "recycle", "delete" });
         _cboFallbackMode.SelectedIndexChanged += (_, _) => ConfirmPermanentDeleteIfSelected(_cboFallbackMode);
-        fbPanel.Controls.Add(new Label { Text = "最大檔數:", AutoSize = true, Margin = new Padding(0, 6, 4, 0) });
+        fbPanel.Controls.Add(new Label { Text = "最大檔數:", AutoSize = true, Margin = new Padding(0, 7, 4, 0) });
         fbPanel.Controls.Add(_numFallbackFiles);
-        fbPanel.Controls.Add(new Label { Text = "天數:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+        fbPanel.Controls.Add(new Label { Text = "天數:", AutoSize = true, Margin = new Padding(10, 7, 4, 0) });
         fbPanel.Controls.Add(_numFallbackDays);
-        fbPanel.Controls.Add(new Label { Text = "方式:", AutoSize = true, Margin = new Padding(8, 6, 4, 0) });
+        fbPanel.Controls.Add(new Label { Text = "方式:", AutoSize = true, Margin = new Padding(10, 7, 4, 0) });
         fbPanel.Controls.Add(_cboFallbackMode);
         AddRow("全域回退規則：", fbPanel);
 
-        var btnSaveGeneral = new Button { Text = "儲存一般設定", Width = 140, Height = 32, Margin = new Padding(0, 8, 0, 12) };
+        var btnSaveGeneral = CreateButton("儲存一般設定", 150, 34);
+        btnSaveGeneral.Margin = new Padding(0, 8, 0, 14);
         btnSaveGeneral.Click += async (_, _) => await SaveGeneralSettingsAsync();
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(btnSaveGeneral, 1, r++);
 
         // Printer installer box
-        var grpInstall = new GroupBox { Text = "虛擬印表機安裝與修復（UAC 提權）", Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10) };
-        var instFlow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1 };
+        var grpInstall = new GroupBox
+        {
+            Text = "虛擬印表機安裝與修復（UAC 提權）",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(12)
+        };
+        var instFlow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            ColumnCount = 1
+        };
         _lblPrinterStatus.AutoSize = true;
-        _lblPrinterStatus.Margin = new Padding(0, 4, 0, 8);
+        _lblPrinterStatus.MaximumSize = new Size(680, 0);
+        _lblPrinterStatus.Margin = new Padding(0, 4, 0, 10);
 
-        var instBtns = new FlowLayoutPanel { AutoSize = true };
-        var btnInstall = new Button { Text = "安裝印表機", Width = 100 };
-        var btnRepair = new Button { Text = "修復印表機", Width = 100 };
-        var btnUninstall = new Button { Text = "移除印表機", Width = 100 };
-        var btnTestPrint = new Button { Text = "送出測試頁", Width = 100 };
+        var instBtns = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true
+        };
+        var btnInstall = CreateButton("安裝印表機", 115, 32);
+        var btnRepair = CreateButton("修復印表機", 115, 32);
+        var btnUninstall = CreateButton("移除印表機", 115, 32);
+        var btnTestPrint = CreateButton("送出測試頁", 115, 32);
         btnInstall.Click += async (_, _) => await RunElevatedInstallerAsync("--install");
         btnRepair.Click += async (_, _) => await RunElevatedInstallerAsync("--repair");
         btnUninstall.Click += async (_, _) => await RunElevatedInstallerAsync("--uninstall");
@@ -335,10 +432,16 @@ public sealed class SettingsForm : Form
         r++;
 
         // Bundle export/import/reset
-        var bundleBtns = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 12, 0, 0) };
-        var btnExport = new Button { Text = "匯出設定...", Width = 105 };
-        var btnImport = new Button { Text = "匯入設定...", Width = 105 };
-        var btnReset = new Button { Text = "重設預設值", Width = 105 };
+        var bundleBtns = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            Margin = new Padding(0, 12, 0, 6)
+        };
+        var btnExport = CreateButton("匯出設定...", 115, 32);
+        var btnImport = CreateButton("匯入設定...", 115, 32);
+        var btnReset = CreateButton("重設預設值", 115, 32);
         btnExport.Click += (_, _) => ExportSettingsBundle();
         btnImport.Click += async (_, _) => await ImportSettingsBundleAsync();
         btnReset.Click += async (_, _) => await ResetDefaultsAsync();

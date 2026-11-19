@@ -107,15 +107,38 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         if (_settingsForm != null && !_settingsForm.IsDisposed)
         {
+            if (!_settingsForm.Visible)
+                _settingsForm.Show();
+            if (_settingsForm.WindowState == FormWindowState.Minimized)
+                _settingsForm.WindowState = FormWindowState.Normal;
             _settingsForm.Activate();
             return;
         }
 
-        _settingsForm = new SettingsForm(_runtime);
         if (_mainWindow != null && _mainWindow.Visible)
-            _settingsForm.ShowDialog(_mainWindow);
+        {
+            using var dlg = new SettingsForm(_runtime);
+            _settingsForm = dlg;
+            try
+            {
+                dlg.ShowDialog(_mainWindow);
+            }
+            finally
+            {
+                _settingsForm = null;
+            }
+        }
         else
-            _settingsForm.Show();
+        {
+            var form = new SettingsForm(_runtime);
+            form.FormClosed += (_, _) =>
+            {
+                if (ReferenceEquals(_settingsForm, form))
+                    _settingsForm = null;
+            };
+            _settingsForm = form;
+            form.Show();
+        }
     }
 
     private void RebuildProfileSubmenu()
@@ -208,6 +231,21 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     private async Task ExitApplicationAsync()
     {
+        CleanupWindowsAndTray();
+        await _runtime.DisposeAsync();
+        _guard.Dispose();
+        ExitThread();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            CleanupWindowsAndTray();
+        base.Dispose(disposing);
+    }
+
+    private void CleanupWindowsAndTray()
+    {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _normalIcon.Dispose();
@@ -220,9 +258,5 @@ public sealed class TrayApplicationContext : ApplicationContext
             _mainWindow.PrepareForExit();
             _mainWindow.Close();
         }
-
-        await _runtime.DisposeAsync();
-        _guard.Dispose();
-        ExitThread();
     }
 }
