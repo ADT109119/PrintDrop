@@ -19,14 +19,16 @@
 
 ## 桌面應用程式（`src/PDFSaver/`）
 
-- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows`）WinForms 應用程式專案檔（`WinExe`、PerMonitorV2 高 DPI、引用 `PDFSaver.Core`）。
+- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows10.0.22000.0`）WinForms 應用程式專案檔（`WinExe`、PerMonitorV2 高 DPI、啟用 Windows 原生 `Windows.Data.Pdf` WinRT 預覽支援、引用 `PDFSaver.Core`）。
 - `src/PDFSaver/Program.cs`：`[STAThread]` 進入點，分派提權安裝動詞（`--install` / `--repair` / `--uninstall`）、單實例檢查與喚醒，以及托盤常駐啟動。
 - `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PDFSaver\logs\pdfsaver-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
 - `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PDFSaver\`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
 - `src/PDFSaver/Services/AppRuntime.cs`：組合並管理 `ProfileManager`、`HistoryStore`、`JobPipeline`、`StartupRecovery` 與 `IppListenerService` 生命週期與錯誤狀態（支援測試用可選 `pathsOverride`）。
+- `src/PDFSaver/Services/PdfPreviewRenderer.cs`：基於 Windows 原生 `Windows.Data.Pdf`（Direct2D）的執行緒安全、免檔案鎖定 PDF 分頁渲染器，支援高 DPI 縮放渲染與旋轉檢視。
 - `src/PDFSaver/UI/AppIcons.cs`：以 GDI+ 動態繪製系統托盤與視窗圖示（正常／警告狀態）。
 - `src/PDFSaver/UI/TrayApplicationContext.cs`：系統托盤常駐控制、右鍵切換 Profile、可點擊氣球通知、設定視窗關閉／重開生命週期與安全結束清理。
-- `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、自動換行搜尋與狀態過濾列、雙擊開啟、右鍵功能表與失敗改選資料夾重試）。
+- `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、自動換行搜尋與狀態過濾列、空白鍵／雙擊 Quick Look 內建預覽與清單選取即時跟隨、右鍵系統開啟與失敗改選資料夾重試）。
+- `src/PDFSaver/UI/PdfPreviewForm.cs`：內建 Quick Look PDF 瀏覽器視窗（空白鍵／`Esc` 秒關、縮小／放大／自訂倍率、符合寬度／符合整頁、`Ctrl+滾輪` 縮放、左鍵拖曳平移、頁碼跳轉、旋轉 90° 與系統開啟／資料夾定位）。
 - `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／Custom 紙張寬高與 1:1／等比縮放模式及 X/Y 位置偏移／即時命名預覽／永久刪除確認；一般分頁自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入，採用自適應版面避免文字遮擋）。
 
 ## 核心程式庫（`src/PDFSaver.Core/`）
@@ -55,13 +57,14 @@
 
 ## 測試套件（`tests/PDFSaver.Tests/`）
 
-- `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`：xUnit 測試專案檔（啟用 `UseWindowsForms` 並引用 `PDFSaver.Core` 與 `PDFSaver`）。
+- `tests/PDFSaver.Tests/PDFSaver.Tests.csproj`：xUnit 測試專案檔（`net9.0-windows10.0.22000.0`，啟用 `UseWindowsForms` 並引用 `PDFSaver.Core` 與 `PDFSaver`）。
 - `tests/PDFSaver.Tests/Helpers/TestPdfFactory.cs`：產生可被 `PdfPig` 解析之合法多頁 PDF 測試資料與隔離暫存測試環境 `TempTestScope`。
 - `tests/PDFSaver.Tests/NamingEngineTests.cs`：命名 token 展開、空模板回退、Windows 非法字元／保留名稱淨化、路徑長度裁切與預覽測試。
 - `tests/PDFSaver.Tests/ProfileAndConfigTests.cs`：Profile GUID CRUD、深層快照隔離、末筆刪除保護與設定匯出／匯入往返測試。
 - `tests/PDFSaver.Tests/HistoryStoreTests.cs`：SQLite WAL 模式驗證、併發 `NextSequence` 連續性、歷史搜尋過濾與外部刪除對帳測試。
 - `tests/PDFSaver.Tests/PdfValidatorAndOutputTests.cs`：有效／空檔／損壞／非 PDF 驗證與 `append`／`overwrite`／`fail`／缺失資料夾寫入測試。
 - `tests/PDFSaver.Tests/PdfGeometryServiceTests.cs`：`Custom` 紙張 `1:1 原比例`／`等比縮放貼合` 模式、頁面旋轉正規化、`X/Y` 平移座標驗證與 `OutputService` 零修改直通／轉換整合測試。
+- `tests/PDFSaver.Tests/PdfPreviewTests.cs`：`PdfPreviewRenderer` 多頁渲染／縮放／旋轉／無檔案鎖定測試、`PdfPreviewForm` 工具列不溢出與縮放導覽測試，以及 `MainWindow` 空白鍵開關與選取即時連動測試。
 - `tests/PDFSaver.Tests/RetentionServiceTests.cs`：數量／天數保留修剪、絕不觸碰外部未記錄檔案驗證、已刪 Profile 全域回退與 `failed\` 清理測試。
 - `tests/PDFSaver.Tests/IppCodecAndHttpFramingTests.cs`：IPP 多屬性編解碼、標準／`Custom` Profile 動態反映至 IPP 屬性、HTTP chunked 解碼與大小上限強制中斷測試。
 - `tests/PDFSaver.Tests/PipelineIntegrationTests.cs`：本機回環真實 IPP 端對端整合測試（標準、chunked + `100-continue`、三連發、`Custom` 尺寸＋偏移存檔、非 PDF 隔離、大小超限、缺夾失敗與改夾重試、當機恢復）。

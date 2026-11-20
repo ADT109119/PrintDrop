@@ -27,6 +27,7 @@ public sealed class MainWindow : Form
     private readonly ComboBox _statusFilter;
     private readonly ContextMenuStrip _itemMenu;
 
+    private readonly ToolStripMenuItem _miPreviewPdf;
     private readonly ToolStripMenuItem _miOpenPdf;
     private readonly ToolStripMenuItem _miOpenFolder;
     private readonly ToolStripMenuItem _miRevealExplorer;
@@ -35,6 +36,7 @@ public sealed class MainWindow : Form
     private readonly ToolStripMenuItem _miRetryChangeFolder;
     private readonly ToolStripMenuItem _miDelete;
 
+    private PdfPreviewForm? _previewForm;
     private bool _suppressProfileChange;
     private bool _allowClose;
 
@@ -85,7 +87,14 @@ public sealed class MainWindow : Form
         _statusFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new Padding(0, 3, 0, 3) };
         _statusFilter.Items.AddRange(new object[] { "全部", "Saved", "Failed", "Cancelled", "Purged", "PurgedExternal" });
         _statusFilter.SelectedIndex = 0;
-        filterPanel.Controls.AddRange(new Control[] { lblSearch, _searchBox, lblStatus, _statusFilter });
+        var lblPreviewHint = new Label
+        {
+            Text = "提示：空白鍵 / 雙擊以內建瀏覽器預覽",
+            AutoSize = true,
+            ForeColor = Color.DimGray,
+            Margin = new Padding(16, 6, 0, 0)
+        };
+        filterPanel.Controls.AddRange(new Control[] { lblSearch, _searchBox, lblStatus, _statusFilter, lblPreviewHint });
 
         // History ListView
         _listView = new DoubleBufferedListView
@@ -107,7 +116,9 @@ public sealed class MainWindow : Form
 
         // Context Menu
         _itemMenu = new ContextMenuStrip();
-        _miOpenPdf = new ToolStripMenuItem("開啟 PDF", null, (_, _) => OpenSelectedPdf());
+        _miPreviewPdf = new ToolStripMenuItem("內建瀏覽器預覽 (Space)", null, (_, _) => OpenPreviewSelectedPdf());
+        _miPreviewPdf.Font = new Font(_miPreviewPdf.Font, FontStyle.Bold);
+        _miOpenPdf = new ToolStripMenuItem("以系統預設程式開啟", null, (_, _) => OpenSelectedPdfExternal());
         _miOpenFolder = new ToolStripMenuItem("開啟所在資料夾", null, (_, _) => OpenSelectedContainingFolder());
         _miRevealExplorer = new ToolStripMenuItem("在檔案總管中顯示", null, (_, _) => RevealSelectedInExplorer());
         _miCopyPath = new ToolStripMenuItem("複製路徑", null, (_, _) => CopySelectedPath());
@@ -117,6 +128,7 @@ public sealed class MainWindow : Form
 
         _itemMenu.Items.AddRange(new ToolStripItem[]
         {
+            _miPreviewPdf,
             _miOpenPdf,
             _miOpenFolder,
             _miRevealExplorer,
@@ -141,7 +153,9 @@ public sealed class MainWindow : Form
         _profileCombo.SelectedIndexChanged += (_, _) => OnProfileComboChanged();
         _searchBox.TextChanged += (_, _) => ReloadList();
         _statusFilter.SelectedIndexChanged += (_, _) => ReloadList();
-        _listView.DoubleClick += (_, _) => OpenSelectedPdf();
+        _listView.DoubleClick += (_, _) => OpenPreviewSelectedPdf();
+        _listView.KeyDown += OnListViewKeyDown;
+        _listView.SelectedIndexChanged += (_, _) => OnListViewSelectionChanged();
         FormClosing += OnFormClosing;
 
         LoadProfilesCombo();
@@ -252,7 +266,9 @@ public sealed class MainWindow : Form
         }
 
         bool fileExists = !string.IsNullOrWhiteSpace(entry.OutputPath) && File.Exists(entry.OutputPath);
-        _miOpenPdf.Enabled = entry.Status == JobStatus.Saved && fileExists;
+        bool canPreview = entry.Status == JobStatus.Saved && fileExists;
+        _miPreviewPdf.Enabled = canPreview;
+        _miOpenPdf.Enabled = canPreview;
         _miOpenFolder.Enabled = !string.IsNullOrWhiteSpace(entry.OutputPath);
         _miRevealExplorer.Enabled = fileExists;
         _miCopyPath.Enabled = !string.IsNullOrWhiteSpace(entry.OutputPath);
@@ -260,7 +276,96 @@ public sealed class MainWindow : Form
         _miRetryChangeFolder.Enabled = entry.Status == JobStatus.Failed;
     }
 
-    private void OpenSelectedPdf()
+    public bool IsQuickPreviewOpen
+        => _previewForm != null && !_previewForm.IsDisposed && _previewForm.Visible;
+
+    public void ToggleQuickPreviewSelectedPdf()
+    {
+        if (IsQuickPreviewOpen)
+        {
+            _previewForm!.Close();
+            return;
+        }
+        OpenPreviewSelectedPdf(activatePreview: true);
+    }
+
+    public void OpenPreviewSelectedPdf(bool activatePreview = true)
+    {
+        var entry = GetSelectedEntry();
+        if (entry == null) return;
+
+        if (entry.Status != JobStatus.Saved)
+        {
+            if (IsQuickPreviewOpen)
+                _previewForm!.ShowUnavailableState(entry.FileName, $"此紀錄狀態為 {entry.Status}，無法預覽 PDF。");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.OutputPath) || !File.Exists(entry.OutputPath))
+        {
+            if (IsQuickPreviewOpen)
+            {
+                _previewForm!.ShowUnavailableState(entry.FileName, "找不到該 PDF 檔案，可能已被外部移動或刪除。");
+            }
+            else
+            {
+                MessageBox.Show(this, "找不到該 PDF 檔案，可能已被外部移動或刪除。", "PDF-Saver",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                RefreshWithReconcile();
+            }
+            return;
+        }
+
+        EnsurePreviewForm();
+        if (activatePreview)
+        {
+            if (!_previewForm!.Visible)
+                _previewForm.Show(this);
+            if (_previewForm.WindowState == FormWindowState.Minimized)
+                _previewForm.WindowState = FormWindowState.Normal;
+            _previewForm.Activate();
+        }
+        else if (!_previewForm!.Visible)
+        {
+            return;
+        }
+
+        _ = _previewForm!.LoadFileAsync(entry.OutputPath, entry.FileName);
+    }
+
+    private void EnsurePreviewForm()
+    {
+        if (_previewForm != null && !_previewForm.IsDisposed)
+            return;
+
+        _previewForm = new PdfPreviewForm();
+        _previewForm.FormClosed += (_, _) =>
+        {
+            _previewForm = null;
+            if (!_allowClose && Visible && !IsDisposed)
+                _listView.Focus();
+        };
+    }
+
+    private void OnListViewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Space && e.Modifiers == Keys.None)
+        {
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            ToggleQuickPreviewSelectedPdf();
+        }
+    }
+
+    private void OnListViewSelectionChanged()
+    {
+        if (!IsQuickPreviewOpen)
+            return;
+
+        OpenPreviewSelectedPdf(activatePreview: false);
+    }
+
+    private void OpenSelectedPdfExternal()
     {
         var entry = GetSelectedEntry();
         if (entry == null || entry.Status != JobStatus.Saved) return;
@@ -389,6 +494,9 @@ public sealed class MainWindow : Form
 
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
+        if (_previewForm != null && !_previewForm.IsDisposed)
+            _previewForm.Close();
+
         if (!_allowClose && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
