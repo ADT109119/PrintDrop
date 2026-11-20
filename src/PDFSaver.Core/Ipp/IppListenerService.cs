@@ -12,7 +12,7 @@ namespace PDFSaver.Core.Ipp;
 /// </summary>
 public sealed class IppListenerService : IAsyncDisposable
 {
-    public const string PrinterEndpointPath = "/printers/PDFSaver";
+    public const string PrinterEndpointPath = "/printers/PrintDrop";
 
     private sealed class TrackedIppJob
     {

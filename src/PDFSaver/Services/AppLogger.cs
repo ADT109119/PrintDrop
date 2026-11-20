@@ -5,7 +5,7 @@ using PDFSaver.Core.Storage;
 namespace PDFSaver.Services;
 
 /// <summary>
-/// Thread-safe rolling daily logger writing to %ProgramData%\PDFSaver\logs.
+/// Thread-safe rolling daily logger writing to %ProgramData%\PrintDrop\logs.
 /// </summary>
 public sealed class AppLogger
 {
@@ -32,7 +32,7 @@ public sealed class AppLogger
             lock (_sync)
             {
                 Directory.CreateDirectory(_logsDir);
-                var path = Path.Combine(_logsDir, $"pdfsaver-{now:yyyy-MM-dd}.log");
+                var path = Path.Combine(_logsDir, $"printdrop-{now:yyyy-MM-dd}.log");
                 File.AppendAllText(path, line, Encoding.UTF8);
 
                 if (_lastPruneDate.Date != now.Date)
@@ -50,7 +50,7 @@ public sealed class AppLogger
 
     private void PruneOldLogs(DateTime cutoffDate)
     {
-        foreach (var file in Directory.GetFiles(_logsDir, "pdfsaver-*.log"))
+        foreach (var file in Directory.GetFiles(_logsDir, "printdrop-*.log"))
         {
             try
             {

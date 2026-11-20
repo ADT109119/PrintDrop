@@ -100,7 +100,7 @@ public sealed class PdfPreviewForm : Form
 
     public PdfPreviewForm()
     {
-        Text = "PDF-Saver — 內建預覽";
+        Text = "PrintDrop — 內建預覽";
         Icon = AppIcons.CreateNormalIcon();
         Size = new Size(1040, 800);
         MinimumSize = new Size(680, 480);
@@ -233,7 +233,7 @@ public sealed class PdfPreviewForm : Form
 
         _currentFilePath = pdfPath;
         _displayTitle = string.IsNullOrWhiteSpace(displayTitle) ? Path.GetFileName(pdfPath) : displayTitle;
-        Text = $"PDF-Saver 預覽 — {_displayTitle}";
+        Text = $"PrintDrop 預覽 — {_displayTitle}";
         _emptyOverlay.Text = "正在載入 PDF...";
         _emptyOverlay.Visible = true;
         UpdateToolbarState();
@@ -279,7 +279,7 @@ public sealed class PdfPreviewForm : Form
         _currentPageIndex = 0;
         _rotationDegrees = 0;
 
-        Text = string.IsNullOrWhiteSpace(title) ? "PDF-Saver — 內建預覽" : $"PDF-Saver 預覽 — {title}";
+        Text = string.IsNullOrWhiteSpace(title) ? "PrintDrop — 內建預覽" : $"PrintDrop 預覽 — {title}";
         _canvas.AutoScrollMinSize = Size.Empty;
         _emptyOverlay.Text = message;
         _emptyOverlay.Visible = true;

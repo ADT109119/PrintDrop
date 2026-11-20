@@ -55,7 +55,7 @@ public sealed class SettingsForm : Form
     {
         _runtime = runtime;
 
-        Text = "PDF-Saver — 設定";
+        Text = "PrintDrop — 設定";
         Icon = AppIcons.CreateNormalIcon();
         Size = new Size(980, 740);
         MinimumSize = new Size(900, 640);
@@ -634,7 +634,7 @@ public sealed class SettingsForm : Form
         var folder = _txtFolder.Text.Trim();
         if (string.IsNullOrWhiteSpace(folder))
         {
-            MessageBox.Show(this, "請指定輸出資料夾。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "請指定輸出資料夾。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (!Directory.Exists(folder))
@@ -646,7 +646,7 @@ public sealed class SettingsForm : Form
                 try { Directory.CreateDirectory(folder); }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, $"建立失敗：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, $"建立失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
@@ -674,7 +674,7 @@ public sealed class SettingsForm : Form
 
         _runtime.ProfileManager.UpsertProfile(existing);
         LoadProfileList(existing.Id);
-        MessageBox.Show(this, $"已儲存 Profile「{existing.Name}」。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, $"已儲存 Profile「{existing.Name}」。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void AddNewProfile()
@@ -702,7 +702,7 @@ public sealed class SettingsForm : Form
         if (string.IsNullOrWhiteSpace(_editingProfileId)) return;
         if (_runtime.ProfileManager.GetProfiles().Count <= 1)
         {
-            MessageBox.Show(this, "至少須保留一個 Profile，無法刪除最後一筆。", "PDF-Saver",
+            MessageBox.Show(this, "至少須保留一個 Profile，無法刪除最後一筆。", "PrintDrop",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -747,7 +747,7 @@ public sealed class SettingsForm : Form
     {
         var oldSettings = _runtime.ProfileManager.GetSettings();
         int newPort = (int)_numPort.Value;
-        string printerName = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? "PDF-Saver" : _txtPrinterName.Text.Trim();
+        string printerName = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? "PrintDrop" : _txtPrinterName.Text.Trim();
 
         _runtime.ProfileManager.UpdateSettings(s =>
         {
@@ -776,14 +776,14 @@ public sealed class SettingsForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"寫入開機自啟失敗：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, $"寫入開機自啟失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         if (oldSettings.ListenPort != newPort)
             await _runtime.RestartListenerAsync();
 
         RefreshPrinterStatus();
-        MessageBox.Show(this, "已儲存一般設定。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, "已儲存一般設定。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ClearFailedFiles()
@@ -792,7 +792,7 @@ public sealed class SettingsForm : Form
         var files = Directory.GetFiles(_runtime.Paths.FailedDir, "*.pdf");
         if (files.Length == 0)
         {
-            MessageBox.Show(this, "目前沒有失敗留存的 PDF 檔案。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "目前沒有失敗留存的 PDF 檔案。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var dr = MessageBox.Show(this, $"確定永久清除 {files.Length} 個失敗留存的 PDF 檔案？\n清除後對應的歷史列將無法重試。",
@@ -804,7 +804,7 @@ public sealed class SettingsForm : Form
         {
             try { File.Delete(f); deleted++; } catch { }
         }
-        MessageBox.Show(this, $"已清除 {deleted} 個檔案。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, $"已清除 {deleted} 個檔案。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void RefreshPrinterStatus()
@@ -851,7 +851,7 @@ public sealed class SettingsForm : Form
             MessageBox.Show(
                 this,
                 res.Message,
-                res.ExitCode == 0 ? "PDF-Saver 安裝精靈" : "PDF-Saver 安裝失敗",
+                res.ExitCode == 0 ? "PrintDrop 安裝精靈" : "PrintDrop 安裝失敗",
                 MessageBoxButtons.OK,
                 res.ExitCode == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Error);
         }
@@ -870,22 +870,22 @@ public sealed class SettingsForm : Form
         string printer = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? s.PrinterName : _txtPrinterName.Text.Trim();
         try
         {
-            _runtime.PrinterService.SendSelfTestPage(printer, "PDF-Saver Test Page");
-            MessageBox.Show(this, $"已送出測試頁至「{printer}」，請稍候查看托盤通知或歷史清單。", "PDF-Saver",
+            _runtime.PrinterService.SendSelfTestPage(printer, "PrintDrop Test Page");
+            MessageBox.Show(this, $"已送出測試頁至「{printer}」，請稍候查看托盤通知或歷史清單。", "PrintDrop",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"送出測試頁失敗：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"送出測試頁失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     private void ExportSettingsBundle()
     {
-        using var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "pdfsaver-settings.json" };
+        using var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "printdrop-settings.json" };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         _runtime.ProfileManager.ExportBundle(dlg.FileName);
-        MessageBox.Show(this, "設定匯出完成。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, "設定匯出完成。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private async Task ImportSettingsBundleAsync()
@@ -898,11 +898,11 @@ public sealed class SettingsForm : Form
             LoadProfileList();
             LoadGeneralSettings();
             await _runtime.RestartListenerAsync();
-            MessageBox.Show(this, "設定匯入完成。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, "設定匯入完成。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"匯入失敗：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"匯入失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -916,7 +916,7 @@ public sealed class SettingsForm : Form
         LoadProfileList();
         LoadGeneralSettings();
         await _runtime.RestartListenerAsync();
-        MessageBox.Show(this, "已重設為預設值。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show(this, "已重設為預設值。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void UpdateCustomPaperInputsState()

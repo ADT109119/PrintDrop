@@ -47,7 +47,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _miStatus = new ToolStripMenuItem("狀態：啟動中") { Enabled = false };
         _miRestartListener = new ToolStripMenuItem("重新啟動 IPP 監聽", null, async (_, _) => await _runtime.RestartListenerAsync());
         var miSettings = new ToolStripMenuItem("設定...", null, (_, _) => ShowSettingsForm());
-        var miExit = new ToolStripMenuItem("結束 PDF-Saver", null, async (_, _) => await ExitApplicationAsync());
+        var miExit = new ToolStripMenuItem("結束 PrintDrop", null, async (_, _) => await ExitApplicationAsync());
 
         menu.Items.AddRange(new ToolStripItem[]
         {
@@ -66,7 +66,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _notifyIcon = new NotifyIcon
         {
             Icon = _runtime.HasWarning ? _warningIcon : _normalIcon,
-            Text = "PDF-Saver",
+            Text = "PrintDrop",
             Visible = true,
             ContextMenuStrip = menu
         };
@@ -157,7 +157,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private void UpdateTrayVisualState()
     {
         _notifyIcon.Icon = _runtime.HasWarning ? _warningIcon : _normalIcon;
-        string tip = $"PDF-Saver ({_runtime.ListenerStatusText})";
+        string tip = $"PrintDrop ({_runtime.ListenerStatusText})";
         _notifyIcon.Text = tip.Length > 63 ? tip[..63] : tip;
         _miStatus.Text = $"狀態：{_runtime.ListenerStatusText}";
         _mainWindow?.UpdateStatusDisplay();
@@ -202,7 +202,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             _lastBalloonIsFailure = true;
             _notifyIcon.ShowBalloonTip(
                 5000,
-                "PDF-Saver 警告",
+                "PrintDrop 警告",
                 "本機 IPP 連接埠連續收到非 PDF 連線請求，已自動隔離拒絕。",
                 ToolTipIcon.Warning);
         }
@@ -222,7 +222,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
             ShowMainWindow();
-            MessageBox.Show(_mainWindow, $"目前輸出資料夾不存在：\n{folder}", "PDF-Saver",
+            MessageBox.Show(_mainWindow, $"目前輸出資料夾不存在：\n{folder}", "PrintDrop",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }

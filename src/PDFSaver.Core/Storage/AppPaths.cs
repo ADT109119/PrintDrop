@@ -18,24 +18,55 @@ public sealed class AppPaths
     public string RejectedDir => Path.Combine(WorkRoot, "rejected");
     public string LogsDir => Path.Combine(WorkRoot, "logs");
 
-    public string InstalledExePath => Path.Combine(InstallRoot, "PDFSaver.exe");
+    public string InstalledExePath => Path.Combine(InstallRoot, "PrintDrop.exe");
 
     public AppPaths(
         string? configRootOverride = null,
         string? workRootOverride = null,
         string? installRootOverride = null)
     {
-        ConfigRoot = string.IsNullOrWhiteSpace(configRootOverride)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PDFSaver")
-            : configRootOverride;
+        if (string.IsNullOrWhiteSpace(configRootOverride))
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            ConfigRoot = Path.Combine(appData, "PrintDrop");
+            MigrateLegacyConfigIfNeeded(Path.Combine(appData, "PDFSaver"), ConfigRoot);
+        }
+        else
+        {
+            ConfigRoot = configRootOverride;
+        }
 
         WorkRoot = string.IsNullOrWhiteSpace(workRootOverride)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PDFSaver")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintDrop")
             : workRootOverride;
 
         InstallRoot = string.IsNullOrWhiteSpace(installRootOverride)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PDFSaver")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PrintDrop")
             : installRootOverride;
+    }
+
+    private static void MigrateLegacyConfigIfNeeded(string legacyRoot, string newRoot)
+    {
+        if (Directory.Exists(newRoot) || !Directory.Exists(legacyRoot))
+            return;
+
+        try
+        {
+            CopyDirectoryRecursive(legacyRoot, newRoot);
+        }
+        catch
+        {
+            // Non-fatal: app will initialize fresh defaults if copy fails
+        }
+    }
+
+    private static void CopyDirectoryRecursive(string srcDir, string dstDir)
+    {
+        Directory.CreateDirectory(dstDir);
+        foreach (var file in Directory.GetFiles(srcDir))
+            File.Copy(file, Path.Combine(dstDir, Path.GetFileName(file)), overwrite: true);
+        foreach (var sub in Directory.GetDirectories(srcDir))
+            CopyDirectoryRecursive(sub, Path.Combine(dstDir, Path.GetFileName(sub)));
     }
 
     public AppPaths WithWorkRoot(string? workRootOverride)

@@ -8,7 +8,7 @@ using PDFSaver.Services;
 namespace PDFSaver.UI;
 
 /// <summary>
-/// Main history window listing PDF jobs processed by PDF-Saver with filtering, opening, and failure retry actions.
+/// Main history window listing PDF jobs processed by PrintDrop with filtering, opening, and failure retry actions.
 /// </summary>
 public sealed class MainWindow : Form
 {
@@ -45,7 +45,7 @@ public sealed class MainWindow : Form
         _runtime = runtime;
         _openSettings = openSettings;
 
-        Text = "PDF-Saver — 列印歷史紀錄";
+        Text = "PrintDrop — 列印歷史紀錄";
         Icon = AppIcons.CreateNormalIcon();
         Size = new Size(980, 560);
         MinimumSize = new Size(760, 420);
@@ -309,7 +309,7 @@ public sealed class MainWindow : Form
             }
             else
             {
-                MessageBox.Show(this, "找不到該 PDF 檔案，可能已被外部移動或刪除。", "PDF-Saver",
+                MessageBox.Show(this, "找不到該 PDF 檔案，可能已被外部移動或刪除。", "PrintDrop",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 RefreshWithReconcile();
             }
@@ -371,7 +371,7 @@ public sealed class MainWindow : Form
         if (entry == null || entry.Status != JobStatus.Saved) return;
         if (string.IsNullOrWhiteSpace(entry.OutputPath) || !File.Exists(entry.OutputPath))
         {
-            MessageBox.Show(this, "找不到該 PDF 檔案，可能已被外部移動或刪除。", "PDF-Saver",
+            MessageBox.Show(this, "找不到該 PDF 檔案，可能已被外部移動或刪除。", "PrintDrop",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             RefreshWithReconcile();
             return;
@@ -387,7 +387,7 @@ public sealed class MainWindow : Form
         var dir = Path.GetDirectoryName(entry.OutputPath);
         if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
         {
-            MessageBox.Show(this, "輸出資料夾不存在。", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "輸出資料夾不存在。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
@@ -427,18 +427,18 @@ public sealed class MainWindow : Form
             ReloadList();
             if (result?.Status == JobStatus.Saved)
             {
-                MessageBox.Show(this, $"重試成功：\n{result.OutputPath}", "PDF-Saver",
+                MessageBox.Show(this, $"重試成功：\n{result.OutputPath}", "PrintDrop",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {
-                MessageBox.Show(this, $"重試仍失敗：{result?.ErrorReason ?? "未知錯誤"}", "PDF-Saver",
+                MessageBox.Show(this, $"重試仍失敗：{result?.ErrorReason ?? "未知錯誤"}", "PrintDrop",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"無法重試：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, $"無法重試：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -465,7 +465,7 @@ public sealed class MainWindow : Form
                 try { new Core.Processing.WindowsFileDeleter().Delete(entry.OutputPath, recycle: true); }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, $"刪除檔案失敗：{ex.Message}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(this, $"刪除檔案失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
@@ -486,7 +486,7 @@ public sealed class MainWindow : Form
         var folder = _runtime.ProfileManager.GetActiveProfileSnapshot().Output.Folder;
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
-            MessageBox.Show(this, $"目前輸出資料夾不存在：\n{folder}", "PDF-Saver", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, $"目前輸出資料夾不存在：\n{folder}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });

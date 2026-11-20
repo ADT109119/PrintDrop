@@ -1,28 +1,32 @@
 # 專案架構說明（Project Structure）
 
-本文件記錄 PDF-Saver 專案的目錄與檔案架構，以及各檔案的功能說明。每次新增、編輯或刪除檔案時，請同步更新本文件。
+本文件記錄 PrintDrop（原開發代號 `PDF-Saver`）專案的目錄與檔案架構，以及各檔案的功能說明。每次新增、編輯或刪除檔案時，請同步更新本文件。
 
 ## 根目錄（`D:\Project\PDFPrinter\`）
 
 - `.gitignore`：Git 忽略規則（忽略 `bin/`、`obj/`、`.vs/`、`/tools/vendor/`、`/spike/out/`、`/publish/`、`*.user`）。
-- `PDFSaver.sln`：PDF-Saver 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core`、`PDFSaver` 與 `PDFSaver.Tests`）。
-- `README.md`：專案使用說明、命名 Token、安全揭露與建置發佈指令。
+- `PDFSaver.sln`：PrintDrop 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core`、`PDFSaver` 與 `PDFSaver.Tests`）。
+- `README.md`：PrintDrop 完整使用說明書（含功能亮點、4 張實機截圖、快速安裝、快捷鍵對照、命名 Token、安全揭露與建置發佈指令）。
 - `project-structure.md`：整體專案檔案架構與功能說明文件（本檔）。
 
 ## 設計與計畫文件（`docs/`）
 
+- `docs/images/history-window.png`：README 使用之列印歷史紀錄主視窗截圖。
+- `docs/images/settings-profile.png`：README 使用之 Profile 設定（Custom 尺寸與 X/Y 偏移）截圖。
+- `docs/images/settings-general.png`：README 使用之一般設定與 UAC 印表機安裝精靈截圖。
+- `docs/images/quick-preview.jpg`：README 使用之內建 Quick Look PDF 瀏覽器截圖。
 - `docs/superpowers/specs/2026-10-21-pdf-saver-design.md`：PDF-Saver 設計規格書（rev3，歷史基線），涵蓋早期 PS/Ghostscript 路線設計。
 - `docs/superpowers/specs/2026-10-28-spike-findings.md`：Spike A/B/C/D 實測數據紀錄與抓取架構決策閘報告（推薦改採 IPP 2.0 路線並撰寫 rev4 規格）。
-- `docs/superpowers/specs/2026-11-19-pdf-saver-design-rev4.md`：PDF-Saver 定案設計規格書（rev4，純 IPP 2.0 架構，免 Ghostscript 與免 `urlacl`）。
+- `docs/superpowers/specs/2026-11-19-pdf-saver-design-rev4.md`：PrintDrop / PDF-Saver 定案設計規格書（rev4，純 IPP 2.0 架構，免 Ghostscript 與免 `urlacl`）。
 - `docs/superpowers/plans/2026-10-28-spike-validation-plan.md`：Spike 驗證計畫（Plan 1），定義 Spike A/B/C/D 的執行步驟、`SpikeRunner` 測試工具實作與決策閘門。
-- `docs/superpowers/plans/2026-11-19-app-implementation-plan.md`：PDF-Saver 主程式實作計畫（Plan 2），分成 Milestone 1（Core + Tests）與 Milestone 2（WinForms UI + Installer + 實機驗收）。
+- `docs/superpowers/plans/2026-11-19-app-implementation-plan.md`：PrintDrop / PDF-Saver 主程式實作計畫（Plan 2），分成 Milestone 1（Core + Tests）與 Milestone 2（WinForms UI + Installer + 實機驗收）。
 
 ## 桌面應用程式（`src/PDFSaver/`）
 
-- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows10.0.22000.0`）WinForms 應用程式專案檔（`WinExe`、PerMonitorV2 高 DPI、啟用 Windows 原生 `Windows.Data.Pdf` WinRT 預覽支援、引用 `PDFSaver.Core`）。
+- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows10.0.22000.0`）WinForms 應用程式專案檔（`WinExe`、`AssemblyName` 為 `PrintDrop`、PerMonitorV2 高 DPI、啟用 Windows 原生 `Windows.Data.Pdf` WinRT 預覽支援、引用 `PDFSaver.Core`）。
 - `src/PDFSaver/Program.cs`：`[STAThread]` 進入點，分派提權安裝動詞（`--install` / `--repair` / `--uninstall`）、單實例檢查與喚醒，以及托盤常駐啟動。
-- `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PDFSaver\logs\pdfsaver-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
-- `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PDFSaver\`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
+- `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PrintDrop\logs\printdrop-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
+- `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PrintDrop\PrintDrop.exe`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
 - `src/PDFSaver/Services/AppRuntime.cs`：組合並管理 `ProfileManager`、`HistoryStore`、`JobPipeline`、`StartupRecovery` 與 `IppListenerService` 生命週期與錯誤狀態（支援測試用可選 `pathsOverride`）。
 - `src/PDFSaver/Services/PdfPreviewRenderer.cs`：基於 Windows 原生 `Windows.Data.Pdf`（Direct2D）的執行緒安全、免檔案鎖定 PDF 分頁渲染器，支援高 DPI 縮放渲染與旋轉檢視。
 - `src/PDFSaver/UI/AppIcons.cs`：以 GDI+ 動態繪製系統托盤與視窗圖示（正常／警告狀態）。
@@ -37,7 +41,7 @@
 - `src/PDFSaver.Core/Models/AppSettings.cs`：全域應用程式設定與匯出／匯入設定包模型（`AppSettings`、`SettingsBundle`）。
 - `src/PDFSaver.Core/Models/PrintProfile.cs`：GUID 主鍵 Profile 模型（`PrintProfile`、`IppDefaults` 含 `CustomWidthMm`/`CustomHeightMm`、`PageLayoutOptions` 含 `ResizeMode` 與 `OffsetXMm`/`OffsetYMm`、`OutputOptions`、`NamingOptions`、`RetentionOptions`）與 PWG 紙張預設對應表（`PaperPresets`）。
 - `src/PDFSaver.Core/Models/JobModels.cs`：列印工作狀態機列舉（`JobStatus`）、IPP 工作屬性中繼資料（`IppJobMetadata`）、`JobRecord`、`HistoryEntry` 與 `PdfValidationResult`。
-- `src/PDFSaver.Core/Storage/AppPaths.cs`：解析使用者設定目錄（`%APPDATA%\PDFSaver`）、系統工作區（`%ProgramData%\PDFSaver`）與受保護安裝目錄（`%ProgramFiles%\PDFSaver`）。
+- `src/PDFSaver.Core/Storage/AppPaths.cs`：解析使用者設定目錄（`%APPDATA%\PrintDrop`，含舊版 `PDFSaver` 首次自動遷移）、系統工作區（`%ProgramData%\PrintDrop`）與受保護安裝目錄（`%ProgramFiles%\PrintDrop`）。
 - `src/PDFSaver.Core/Storage/ConfigStore.cs`：崩潰安全（`.tmp` 原子替換）之 `settings.json`、`profiles\<guid>.json` 與匯出／匯入 bundle 讀寫服務。
 - `src/PDFSaver.Core/Storage/ProfileManager.cs`：執行緒安全之 Profile GUID CRUD、預設值初始化、深層快照與設定更新通知。
 - `src/PDFSaver.Core/Storage/HistoryStore.cs`：SQLite WAL 資料庫（`jobs`、`history`、`seq_counters`），支援 `BEGIN IMMEDIATE` 每日流水號遞增、歷史查詢、狀態更新與外部刪除對帳（`PurgedExternal`）。
@@ -52,8 +56,8 @@
 - `src/PDFSaver.Core/Pipeline/JobPipeline.cs`：單一消費者 `Channel` 串行處理管線（`Received → Validated → Saved | Failed`），支援失敗改選資料夾重試。
 - `src/PDFSaver.Core/Pipeline/StartupRecovery.cs`：啟動時對帳未完成暫存工作續跑、外部刪除對帳與保留／失敗清理。
 - `src/PDFSaver.Core/SystemIntegration/PrinterService.cs`：使用 WMI `root\StandardCimv2` `MSFT_Printer.AddByAdaptivePort` 安裝 IPP 印表機，及 `Win32_Printer`／`Win32_PrintJob`／`winspool.drv`（`JOB_CONTROL_RESTART=4`、`JOB_CONTROL_DELETE=5`）佇列讀控與 1 頁列印自測。
-- `src/PDFSaver.Core/SystemIntegration/AutostartService.cs`：`HKCU\...\Run` 開機自啟登錄檔管理。
-- `src/PDFSaver.Core/SystemIntegration/SingleInstanceGuard.cs`：`Local\PDFSaver.SingleInstance` Mutex 單實例保護與 NamedPipe 視窗喚醒機制。
+- `src/PDFSaver.Core/SystemIntegration/AutostartService.cs`：`HKCU\...\Run` 開機自啟登錄檔管理（鍵名 `PrintDrop` 並自動清理舊 `PDFSaver` 鍵）。
+- `src/PDFSaver.Core/SystemIntegration/SingleInstanceGuard.cs`：`Local\PrintDrop.SingleInstance` Mutex 單實例保護與 NamedPipe 視窗喚醒機制。
 
 ## 測試套件（`tests/PDFSaver.Tests/`）
 
@@ -96,4 +100,4 @@
 
 - `tools/vendor/gs/`（已 `.gitignore`）：Spike 驗證用固定版 Ghostscript（目前含 `gs-10.02.1/bin/gswin64c.exe`、`gsdll64.dll` 與 `VERSION.txt`；正式打包須替換為官方 `10.08.0+`）。
 - `spike/out/`（已 `.gitignore`）：Spike 執行期間的暫存輸出、矩陣 PDF 與日誌檔。
-- `publish/`（已 `.gitignore`）：`dotnet publish` 單一執行檔輸出目錄（如 `publish/win-x64/PDFSaver.exe`）。
+- `publish/`（已 `.gitignore`）：`dotnet publish` 單一執行檔輸出目錄（如 `publish/win-x64/PrintDrop.exe`）。

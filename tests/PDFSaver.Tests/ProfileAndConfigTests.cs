@@ -16,6 +16,8 @@ public sealed class ProfileAndConfigTests
         Assert.Single(profiles);
         Assert.True(Guid.TryParse(profiles[0].Id, out _));
         Assert.Equal(profiles[0].Id, scope.ProfileManager.GetSettings().ActiveProfileId);
+        Assert.Equal("PrintDrop", new AppSettings().PrinterName);
+        Assert.EndsWith(Path.Combine("PrintDrop", "PrintDrop.exe"), new AppPaths().InstalledExePath);
     }
 
     [Fact]

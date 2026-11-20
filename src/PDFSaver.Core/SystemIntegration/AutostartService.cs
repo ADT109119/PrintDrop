@@ -8,7 +8,8 @@ namespace PDFSaver.Core.SystemIntegration;
 public sealed class AutostartService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "PDFSaver";
+    private const string ValueName = "PrintDrop";
+    private const string LegacyValueName = "PDFSaver";
 
     public bool IsEnabled()
     {
@@ -25,6 +26,7 @@ public sealed class AutostartService
     public void SetEnabled(bool enabled, string exePath)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
+        key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         if (enabled)
             key.SetValue(ValueName, $"\"{exePath}\" --tray");
         else

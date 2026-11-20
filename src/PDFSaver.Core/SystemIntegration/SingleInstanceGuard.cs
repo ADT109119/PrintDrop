@@ -8,7 +8,7 @@ namespace PDFSaver.Core.SystemIntegration;
 /// </summary>
 public sealed class SingleInstanceGuard : IDisposable
 {
-    private const string MutexName = @"Local\PDFSaver.SingleInstance";
+    private const string MutexName = @"Local\PrintDrop.SingleInstance";
     private readonly Mutex _mutex;
     private readonly string _pipeName;
     private CancellationTokenSource? _cts;
@@ -21,7 +21,7 @@ public sealed class SingleInstanceGuard : IDisposable
     public SingleInstanceGuard()
     {
         var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-        _pipeName = $"PDFSaver.Activate.{sid}";
+        _pipeName = $"PrintDrop.Activate.{sid}";
         _mutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
         IsPrimaryInstance = createdNew;
     }

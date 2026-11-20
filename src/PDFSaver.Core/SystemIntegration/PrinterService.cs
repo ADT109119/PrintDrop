@@ -144,7 +144,7 @@ public sealed class PrinterService
     public (bool Success, int Win32Error) DeleteJob(string printerName, int jobId)
         => SendJobControl(printerName, jobId, JOB_CONTROL_DELETE);
 
-    public void SendSelfTestPage(string printerName, string documentName = "PDF-Saver Install Self-Test")
+    public void SendSelfTestPage(string printerName, string documentName = "PrintDrop Install Self-Test")
     {
         using var doc = new PrintDocument();
         doc.PrinterSettings.PrinterName = printerName;
@@ -154,7 +154,7 @@ public sealed class PrinterService
             var g = e.Graphics!;
             using var titleFont = new Font("Microsoft JhengHei", 16, FontStyle.Bold);
             using var bodyFont = new Font("Microsoft JhengHei", 11);
-            g.DrawString("PDF-Saver Self-Test Page", titleFont, Brushes.Black, 60, 60);
+            g.DrawString("PrintDrop Self-Test Page", titleFont, Brushes.Black, 60, 60);
             g.DrawString($"Printer: {printerName}  Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}", bodyFont, Brushes.DimGray, 60, 110);
             e.HasMorePages = false;
         };

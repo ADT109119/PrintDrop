@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     public string ActiveProfileId { get; set; } = "";
     public int ListenPort { get; set; } = 631;
-    public string PrinterName { get; set; } = "PDF-Saver";
+    public string PrinterName { get; set; } = "PrintDrop";
     public string PrinterUuid { get; set; } = "";
     public bool AutostartEnabled { get; set; } = true;
     public int MaxJobSizeMb { get; set; } = 100;

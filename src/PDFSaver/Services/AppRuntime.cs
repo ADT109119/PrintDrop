@@ -80,7 +80,7 @@ public sealed class AppRuntime : IAsyncDisposable
         // Ensure default output folder exists if user hasn't customized it away
         var active = ProfileManager.GetActiveProfileSnapshot();
         var defaultDocFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PDFSaver");
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PrintDrop");
         if (string.Equals(active.Output.Folder, defaultDocFolder, StringComparison.OrdinalIgnoreCase)
             && !Directory.Exists(defaultDocFolder))
         {

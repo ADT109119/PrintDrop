@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <AssemblyName>PDFSaver</AssemblyName>
+    <AssemblyName>PrintDrop</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\PDFSaver.Core\PDFSaver.Core.csproj" />

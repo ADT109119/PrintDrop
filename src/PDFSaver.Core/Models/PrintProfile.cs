@@ -189,7 +189,7 @@ public sealed class PrintProfile
         {
             Folder = outputFolder ?? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                "PDFSaver")
+                "PrintDrop")
         },
         Naming = new NamingOptions(),
         Retention = new RetentionOptions(),

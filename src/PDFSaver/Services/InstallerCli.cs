@@ -42,7 +42,7 @@ public static class InstallerCli
         if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
             return new ElevatedInstallResult(1, "找不到目前執行檔路徑，無法啟動提權作業。");
 
-        var resultFile = Path.Combine(Path.GetTempPath(), $"pdfsaver-install-{Guid.NewGuid():N}.txt");
+        var resultFile = Path.Combine(Path.GetTempPath(), $"printdrop-install-{Guid.NewGuid():N}.txt");
         var args = $"{verb} --port {port.ToString(CultureInfo.InvariantCulture)} " +
                    $"--printer \"{printerName}\" --uuid \"{printerUuid}\" --result-file \"{resultFile}\"";
 
@@ -178,7 +178,7 @@ public static class InstallerCli
         AppLogger logger,
         string? resultFile)
     {
-        string tempScopeDir = Path.Combine(Path.GetTempPath(), $"PDFSaverSelfTest_{Guid.NewGuid():N}");
+        string tempScopeDir = Path.Combine(Path.GetTempPath(), $"PrintDropSelfTest_{Guid.NewGuid():N}");
         IppListenerService? tempListener = null;
 
         try
@@ -257,7 +257,7 @@ public static class InstallerCli
 
             if (usingTempListener)
             {
-                printerSvc.SendSelfTestPage(printerName, "PDF-Saver Install Self-Test");
+                printerSvc.SendSelfTestPage(printerName, "PrintDrop Install Self-Test");
                 var selfTestRes = await selfTestTcs.Task.WaitAsync(TimeSpan.FromSeconds(20));
                 if (!selfTestRes.IsValid || selfTestRes.PageCount < 1)
                 {
@@ -299,7 +299,7 @@ public static class InstallerCli
             await using var ms = new MemoryStream(bytes);
             var parsed = await IppCodec.ReadRequestHeaderAsync(ms, CancellationToken.None);
             return parsed.OperationId == IppCodec.StatusOk
-                && (parsed.GetString("printer-make-and-model")?.Contains("PDF-Saver", StringComparison.OrdinalIgnoreCase) ?? false);
+                && (parsed.GetString("printer-make-and-model")?.Contains("PrintDrop", StringComparison.OrdinalIgnoreCase) ?? false);
         }
         catch
         {
@@ -339,7 +339,7 @@ public static class InstallerCli
 
         if (isSingleFile)
         {
-            File.Copy(sourceExe, Path.Combine(targetDir, "PDFSaver.exe"), overwrite: true);
+            File.Copy(sourceExe, Path.Combine(targetDir, "PrintDrop.exe"), overwrite: true);
             return;
         }
 
