@@ -1,6 +1,16 @@
-# PrintDrop
+<p align="center">
+  <img src="docs/images/banner.png" alt="PrintDrop — Zero-Dialog Windows IPP 2.0 PDF Printer" width="100%" />
+</p>
 
-**一印即存、免「另存新檔」對話框的 Windows 原生 IPP 2.0 虛擬 PDF 印表機工具**（原開發代號：`PDF-Saver`）。
+<p align="center">
+  <img src="docs/images/icon.png" alt="PrintDrop Icon" width="96" />
+</p>
+
+<h1 align="center">PrintDrop</h1>
+
+<p align="center">
+  <strong>一印即存、免「另存新檔」對話框的 Windows 原生 IPP 2.0 虛擬 PDF 印表機工具</strong>（原開發代號：<code>PDF-Saver</code>）
+</p>
 
 Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔」視窗要求手動選路徑。**PrintDrop** 的設計初衷就是徹底省去這個打斷流程的步驟：在任何應用程式對「`PrintDrop`」列印時，程式會直接透過本機 IPP 2.0 接收原生 `%PDF-1.7` 輸出，依您選用的 Profile 自動命名並寫入指定資料夾，同時提供多組 Profile 切換、**Custom 自訂尺寸／列印位置偏移校正**，以及 **空白鍵秒開的內建 Quick Look PDF 瀏覽器**。
 

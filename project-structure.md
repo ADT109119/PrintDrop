@@ -11,6 +11,8 @@
 
 ## 設計與計畫文件（`docs/`）
 
+- `docs/images/icon.png`：README 使用之 `PrintDrop` 應用程式方形圖示（`512×512`）。
+- `docs/images/banner.png`：README 頁首使用之 `PrintDrop` 橫幅 Banner（`1376×548`）。
 - `docs/images/history-window.png`：README 使用之列印歷史紀錄主視窗截圖。
 - `docs/images/settings-profile.png`：README 使用之 Profile 設定（Custom 尺寸與 X/Y 偏移）截圖。
 - `docs/images/settings-general.png`：README 使用之一般設定與 UAC 印表機安裝精靈截圖。
