@@ -12,6 +12,15 @@
   <strong>一印即存、免「另存新檔」對話框的 Windows 原生 IPP 2.0 虛擬 PDF 印表機工具</strong>（原開發代號：<code>PDF-Saver</code>）
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1676D2.svg" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?logo=windows&logoColor=white" alt="Platform: Windows 10/11 x64" />
+  <img src="https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 9.0" />
+  <img src="https://img.shields.io/badge/Protocol-IPP%202.0%20Native-185A9D" alt="IPP 2.0 Native" />
+  <img src="https://img.shields.io/badge/Windows%20Protected%20Print-Compatible-0A7E66" alt="WPP Compatible" />
+  <img src="https://img.shields.io/badge/Tests-42%20Passed%20(xUnit)-2EA44F" alt="Tests: 42 Passed" />
+</p>
+
 Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔」視窗要求手動選路徑。**PrintDrop** 的設計初衷就是徹底省去這個打斷流程的步驟：在任何應用程式對「`PrintDrop`」列印時，程式會直接透過本機 IPP 2.0 接收原生 `%PDF-1.7` 輸出，依您選用的 Profile 自動命名並寫入指定資料夾，同時提供多組 Profile 切換、**Custom 自訂尺寸／列印位置偏移校正**，以及 **空白鍵秒開的內建 Quick Look PDF 瀏覽器**。
 
 ---
@@ -27,6 +36,7 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 - [架構概觀（rev4 純 IPP 2.0）](#架構概觀rev4-純-ipp-20)
 - [已知語意與安全揭露](#已知語意與安全揭露)
 - [開發、測試與發佈](#開發測試與發佈)
+- [授權條款](#授權條款)
 
 ---
 
@@ -203,3 +213,9 @@ dotnet publish src/PDFSaver/PDFSaver.csproj -c Release -r win-x64 --self-contain
 ```
 
 發佈完成後將輸出單一可攜式執行檔 `publish/win-x64/PrintDrop.exe`。
+
+---
+
+## 授權條款
+
+本專案採用 [MIT License](LICENSE) 授權釋出（不含任何 GPL／AGPL 相依元件）。

@@ -5,8 +5,9 @@
 ## 根目錄（`D:\Project\PDFPrinter\`）
 
 - `.gitignore`：Git 忽略規則（忽略 `bin/`、`obj/`、`.vs/`、`/tools/vendor/`、`/spike/out/`、`/publish/`、`*.user`）。
+- `LICENSE`：MIT License 授權條款檔。
 - `PDFSaver.sln`：PrintDrop 正式 .NET 9 解決方案檔（包含 `PDFSaver.Core`、`PDFSaver` 與 `PDFSaver.Tests`）。
-- `README.md`：PrintDrop 完整使用說明書（含功能亮點、4 張實機截圖、快速安裝、快捷鍵對照、命名 Token、安全揭露與建置發佈指令）。
+- `README.md`：PrintDrop 完整使用說明書（含 Banner／ICON／Badges、功能亮點、4 張實機截圖、快速安裝、快捷鍵對照、命名 Token、安全揭露與建置發佈指令）。
 - `project-structure.md`：整體專案檔案架構與功能說明文件（本檔）。
 
 ## 設計與計畫文件（`docs/`）
