@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/images/banner.png" alt="PrintDrop — Zero-Dialog Windows IPP 2.0 PDF Printer" width="100%" />
-</p>
+
 
 <p align="center">
   <img src="docs/images/icon.png" alt="PrintDrop Icon" width="96" />
@@ -19,6 +17,10 @@
   <img src="https://img.shields.io/badge/Protocol-IPP%202.0%20Native-185A9D" alt="IPP 2.0 Native" />
   <img src="https://img.shields.io/badge/Windows%20Protected%20Print-Compatible-0A7E66" alt="WPP Compatible" />
   <img src="https://img.shields.io/badge/Tests-42%20Passed%20(xUnit)-2EA44F" alt="Tests: 42 Passed" />
+</p>
+
+<p align="center">
+  <img src="docs/images/banner.png" alt="PrintDrop — Zero-Dialog Windows IPP 2.0 PDF Printer" width="100%" />
 </p>
 
 Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔」視窗要求手動選路徑。**PrintDrop** 的設計初衷就是徹底省去這個打斷流程的步驟：在任何應用程式對「`PrintDrop`」列印時，程式會直接透過本機 IPP 2.0 接收原生 `%PDF-1.7` 輸出，依您選用的 Profile 自動命名並寫入指定資料夾，同時提供多組 Profile 切換、**Custom 自訂尺寸／列印位置偏移校正**，以及 **空白鍵秒開的內建 Quick Look PDF 瀏覽器**。
