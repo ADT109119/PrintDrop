@@ -17,9 +17,11 @@
     <Authors>ADT109119</Authors>
     <Copyright>Copyright (c) 2026 ADT109119</Copyright>
     <Description>Zero-dialog Windows IPP 2.0 virtual PDF printer</Description>
+    <ApplicationIcon>Resources\PrintDrop.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="..\..\docs\images\icon.png" LogicalName="PrintDrop.icon.png" />
+    <EmbeddedResource Include="Resources\app-icon.png" LogicalName="PrintDrop.icon.png" />
+    <EmbeddedResource Include="Resources\PrintDrop.ico" LogicalName="PrintDrop.app.ico" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PDFSaver.Core\PDFSaver.Core.csproj" />

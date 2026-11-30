@@ -8,6 +8,7 @@ using Xunit;
 
 namespace PDFSaver.Tests;
 
+[Collection("WinFormsUi")]
 public sealed class PdfPreviewTests
 {
     private static void RunOnStaThread(Action action)

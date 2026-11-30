@@ -9,6 +9,7 @@ using Xunit;
 
 namespace PDFSaver.Tests;
 
+[Collection("WinFormsUi")]
 public sealed class UiLayoutAndLifecycleTests
 {
     private static void RunOnStaThread(Action action)
@@ -246,5 +247,24 @@ public sealed class UiLayoutAndLifecycleTests
                 runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
             }
         });
+    }
+
+    [Fact]
+    public void ApplicationIconsAndEmbeddedAssetsUsePrintDropBrandingWithTransparentCorners()
+    {
+        var names = typeof(PDFSaver.UI.AppIcons).Assembly.GetManifestResourceNames();
+        Assert.Contains("PrintDrop.app.ico", names);
+        Assert.Contains("PrintDrop.icon.png", names);
+
+        using var normal = PDFSaver.UI.AppIcons.CreateNormalIcon();
+        using var warning = PDFSaver.UI.AppIcons.CreateWarningIcon();
+
+        Assert.True(normal.Width >= 32 && normal.Height >= 32);
+        Assert.True(warning.Width >= 32 && warning.Height >= 32);
+
+        using var bmp = normal.ToBitmap();
+        Assert.Equal(0, bmp.GetPixel(0, 0).A);
+        var blueEdge = bmp.GetPixel(5, bmp.Height / 2);
+        Assert.True(blueEdge.B > blueEdge.R + 40, $"Expected blue squircle edge pixel, got {blueEdge}");
     }
 }

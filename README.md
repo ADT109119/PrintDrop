@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 9.0" />
   <img src="https://img.shields.io/badge/Protocol-IPP%202.0%20Native-185A9D" alt="IPP 2.0 Native" />
   <img src="https://img.shields.io/badge/Windows%20Protected%20Print-Compatible-0A7E66" alt="WPP Compatible" />
-  <img src="https://img.shields.io/badge/Tests-43%20Passed%20(xUnit)-2EA44F" alt="Tests: 43 Passed" />
+  <img src="https://img.shields.io/badge/Tests-44%20Passed%20(xUnit)-2EA44F" alt="Tests: 44 Passed" />
 </p>
 
 <p align="center">
