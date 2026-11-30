@@ -26,7 +26,7 @@
 
 ## 桌面應用程式（`src/PDFSaver/`）
 
-- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows10.0.22000.0`）WinForms 應用程式專案檔（`WinExe`、`AssemblyName` 為 `PrintDrop`、PerMonitorV2 高 DPI、啟用 Windows 原生 `Windows.Data.Pdf` WinRT 預覽支援、引用 `PDFSaver.Core`）。
+- `src/PDFSaver/PDFSaver.csproj`：.NET 9（`net9.0-windows10.0.22000.0`）WinForms 應用程式專案檔（`WinExe`、`AssemblyName` 為 `PrintDrop`、版本 `1.0.0`、PerMonitorV2 高 DPI、內嵌 `icon.png` 資源、啟用 Windows 原生 `Windows.Data.Pdf` WinRT 預覽支援、引用 `PDFSaver.Core`）。
 - `src/PDFSaver/Program.cs`：`[STAThread]` 進入點，分派提權安裝動詞（`--install` / `--repair` / `--uninstall`）、單實例檢查與喚醒，以及托盤常駐啟動。
 - `src/PDFSaver/Services/AppLogger.cs`：寫入 `%ProgramData%\PrintDrop\logs\printdrop-yyyy-MM-dd.log` 的執行緒安全每日滾動日誌器（保留 14 天）。
 - `src/PDFSaver/Services/InstallerCli.cs`：單檔自我提權安裝／修復／移除引擎（複製至受保護 `%ProgramFiles%\PrintDrop\PrintDrop.exe`、啟動暫時 IPP 監聽並以 `MSFT_Printer.AddByAdaptivePort` 註冊、執行 1 頁列印自測）。
@@ -36,7 +36,7 @@
 - `src/PDFSaver/UI/TrayApplicationContext.cs`：系統托盤常駐控制、右鍵切換 Profile、可點擊氣球通知、設定視窗關閉／重開生命週期與安全結束清理。
 - `src/PDFSaver/UI/MainWindow.cs`：歷史紀錄主視窗（雙緩衝清單、自動換行搜尋與狀態過濾列、空白鍵／雙擊 Quick Look 內建預覽與清單選取即時跟隨、右鍵系統開啟與失敗改選資料夾重試）。
 - `src/PDFSaver/UI/PdfPreviewForm.cs`：內建 Quick Look PDF 瀏覽器視窗（空白鍵／`Esc` 秒關、縮小／放大／自訂倍率、符合寬度／符合整頁、`Ctrl+滾輪` 縮放、左鍵拖曳平移、頁碼跳轉、旋轉 90° 與系統開啟／資料夾定位）。
-- `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／Custom 紙張寬高與 1:1／等比縮放模式及 X/Y 位置偏移／即時命名預覽／永久刪除確認；一般分頁自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入，採用自適應版面避免文字遮擋）。
+- `src/PDFSaver/UI/SettingsForm.cs`：設定視窗（Profile CRUD／Custom 紙張寬高與 1:1／等比縮放模式及 X/Y 位置偏移／即時命名預覽／永久刪除確認；一般與安裝分頁含自啟、埠號、失敗留存清除、UAC 安裝修復移除與設定匯出匯入；關於分頁含版本與 Pure IPP 2.0 架構資訊、本機設定／日誌目錄快速開啟、Quick Look 快捷鍵速查、開源致謝與 MIT 授權條款，採自適應版面避免文字遮擋）。
 
 ## 核心程式庫（`src/PDFSaver.Core/`）
 
@@ -75,7 +75,7 @@
 - `tests/PDFSaver.Tests/RetentionServiceTests.cs`：數量／天數保留修剪、絕不觸碰外部未記錄檔案驗證、已刪 Profile 全域回退與 `failed\` 清理測試。
 - `tests/PDFSaver.Tests/IppCodecAndHttpFramingTests.cs`：IPP 多屬性編解碼、標準／`Custom` Profile 動態反映至 IPP 屬性、HTTP chunked 解碼與大小上限強制中斷測試。
 - `tests/PDFSaver.Tests/PipelineIntegrationTests.cs`：本機回環真實 IPP 端對端整合測試（標準、chunked + `100-continue`、三連發、`Custom` 尺寸＋偏移存檔、非 PDF 隔離、大小超限、缺夾失敗與改夾重試、當機恢復）。
-- `tests/PDFSaver.Tests/UiLayoutAndLifecycleTests.cs`：STA WinForms UI 回歸測試（驗證 `SettingsForm` 兩分頁所有按鈕／核取方塊／標籤未裁切且不超出捲動視埠、`Custom` 切換啟用行為，以及托盤非強制與主視窗強制路徑關閉後皆可重新開啟）。
+- `tests/PDFSaver.Tests/UiLayoutAndLifecycleTests.cs`：STA WinForms UI 回歸測試（驗證 `SettingsForm` 全三分頁所有按鈕／核取方塊／標籤未裁切且不超出捲動視埠、`關於` 分頁版本／目錄／MIT 授權／內嵌圖示與群組邊界檢查、`Custom` 切換啟用行為，以及托盤非強制與主視窗強制路徑關閉後皆可重新開啟）。
 
 ## Spike 驗證工具（`tools/spikes/SpikeRunner/`）
 

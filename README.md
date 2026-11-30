@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 9.0" />
   <img src="https://img.shields.io/badge/Protocol-IPP%202.0%20Native-185A9D" alt="IPP 2.0 Native" />
   <img src="https://img.shields.io/badge/Windows%20Protected%20Print-Compatible-0A7E66" alt="WPP Compatible" />
-  <img src="https://img.shields.io/badge/Tests-42%20Passed%20(xUnit)-2EA44F" alt="Tests: 42 Passed" />
+  <img src="https://img.shields.io/badge/Tests-43%20Passed%20(xUnit)-2EA44F" alt="Tests: 43 Passed" />
 </p>
 
 <p align="center">
@@ -119,6 +119,7 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 - **系統托盤右鍵選單**：可快速切換作用中 Profile、開啟目前輸出資料夾、重新啟動 IPP 監聽、開啟設定或結束 `PrintDrop`。
 - **可點擊氣球通知**：每當列印成功會彈出檔名與頁數通知，點擊氣球可直接以預設軟體開啟該 PDF；失敗時點擊可帶出歷史視窗。
 - **歷史清單管理**：支援關鍵字搜尋（檔名、來源文件、Profile、路徑）與狀態篩選（`Saved`、`Failed`、`Cancelled`、`Purged`、`PurgedExternal`）；失敗項目支援原夾重試或「**改選資料夾重試...**」；刪除紀錄時可選僅移除紀錄或連同 PDF 移至資源回收筒。
+- **設定與關於分頁**：於「設定」視窗提供 `Profile 設定`、`一般與安裝` 與 `關於` 三個分頁，可從「關於」分頁檢視程式版本、快速開啟本機設定與日誌目錄、查閱快捷鍵速查、開源元件致謝與完整 MIT 授權條款。
 
 ### 內建瀏覽器快捷鍵一覽
 

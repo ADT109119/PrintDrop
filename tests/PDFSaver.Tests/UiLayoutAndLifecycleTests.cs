@@ -192,4 +192,59 @@ public sealed class UiLayoutAndLifecycleTests
             }
         });
     }
+
+    [Fact]
+    public void AboutTabDisplaysVersionPathsLicenseAndEmbeddedLogoWithoutOverlap()
+    {
+        using var scope = new TempTestScope();
+        RunOnStaThread(() =>
+        {
+            var runtime = new AppRuntime(scope.Paths);
+            try
+            {
+                using var form = new SettingsForm(runtime);
+                form.Show();
+
+                var tabControl = EnumerateAllControls(form).OfType<TabControl>().Single();
+                Assert.Equal(3, tabControl.TabPages.Count);
+
+                var aboutTab = tabControl.TabPages.Cast<TabPage>().Single(t => t.Text == "關於");
+                tabControl.SelectedTab = aboutTab;
+                aboutTab.PerformLayout();
+                Application.DoEvents();
+
+                var logo = EnumerateAllControls(aboutTab).OfType<PictureBox>().Single();
+                Assert.NotNull(logo.Image);
+
+                var allLabelTexts = string.Join("\n", EnumerateAllControls(aboutTab).OfType<Label>().Select(l => l.Text));
+                Assert.Contains("PrintDrop", allLabelTexts);
+                Assert.Contains("v1.0.0", allLabelTexts);
+                Assert.Contains("Pure IPP 2.0", allLabelTexts);
+                Assert.Contains("空白鍵", allLabelTexts);
+                Assert.Contains("PdfPig", allLabelTexts);
+
+                var textBoxes = EnumerateAllControls(aboutTab).OfType<TextBox>().Select(t => t.Text).ToList();
+                Assert.Contains(textBoxes, t => t == scope.Paths.ConfigRoot);
+                Assert.Contains(textBoxes, t => t == scope.Paths.LogsDir);
+                Assert.Contains(textBoxes, t => t == scope.Paths.WorkRoot);
+                Assert.Contains(textBoxes, t => t == scope.Paths.InstallRoot);
+                Assert.Contains(textBoxes, t => t.Contains("MIT License") && t.Contains("Copyright (c) 2026 ADT109119"));
+
+                foreach (var grp in EnumerateAllControls(aboutTab).OfType<GroupBox>())
+                {
+                    foreach (Control child in grp.Controls)
+                    {
+                        Assert.True(child.Top >= grp.DisplayRectangle.Top,
+                            $"GroupBox '{grp.Text}' child overlaps caption: Top={child.Top}, DisplayTop={grp.DisplayRectangle.Top}");
+                    }
+                }
+
+                form.Close();
+            }
+            finally
+            {
+                runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        });
+    }
 }

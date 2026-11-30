@@ -9,7 +9,18 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>PrintDrop</AssemblyName>
+    <Product>PrintDrop</Product>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Authors>ADT109119</Authors>
+    <Copyright>Copyright (c) 2026 ADT109119</Copyright>
+    <Description>Zero-dialog Windows IPP 2.0 virtual PDF printer</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\images\icon.png" LogicalName="PrintDrop.icon.png" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\PDFSaver.Core\PDFSaver.Core.csproj" />
   </ItemGroup>
