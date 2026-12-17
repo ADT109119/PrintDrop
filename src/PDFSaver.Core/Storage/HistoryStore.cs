@@ -51,6 +51,7 @@ public sealed class HistoryStore
                 profile_snapshot_json TEXT NOT NULL,
                 profile_id TEXT NOT NULL,
                 profile_name_display TEXT NOT NULL,
+                printer_name TEXT NOT NULL DEFAULT '',
                 document_title TEXT NOT NULL,
                 requesting_user TEXT NOT NULL,
                 page_count INTEGER NOT NULL,
@@ -71,6 +72,7 @@ public sealed class HistoryStore
                 requesting_user TEXT NOT NULL,
                 profile_id TEXT NOT NULL,
                 profile_name_display TEXT NOT NULL,
+                printer_name TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL,
                 error_reason TEXT NULL
             );
@@ -85,6 +87,25 @@ public sealed class HistoryStore
             CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
             """;
         cmd.ExecuteNonQuery();
+
+        EnsureColumnExists(conn, "jobs", "printer_name", "TEXT NOT NULL DEFAULT ''");
+        EnsureColumnExists(conn, "history", "printer_name", "TEXT NOT NULL DEFAULT ''");
+    }
+
+    private static void EnsureColumnExists(SqliteConnection conn, string tableName, string columnName, string columnDef)
+    {
+        using var check = conn.CreateCommand();
+        check.CommandText = $"PRAGMA table_info({tableName});";
+        using var reader = check.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        using var alter = conn.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDef};";
+        alter.ExecuteNonQuery();
     }
 
     /// <summary>
@@ -132,11 +153,11 @@ public sealed class HistoryStore
         cmd.CommandText = """
             INSERT INTO jobs (
                 id, created_utc, status, temp_pdf_path, profile_snapshot_json,
-                profile_id, profile_name_display, document_title, requesting_user,
+                profile_id, profile_name_display, printer_name, document_title, requesting_user,
                 page_count, file_size_bytes, output_path, error_reason
             ) VALUES (
                 @id, @created, @status, @temp, @snap,
-                @pid, @pname, @doc, @user,
+                @pid, @pname, @prname, @doc, @user,
                 @pages, @bytes, @out, @err
             );
             """;
@@ -212,17 +233,18 @@ public sealed class HistoryStore
             INSERT INTO history (
                 id, job_id, created_utc, file_name, output_path,
                 file_size_bytes, page_count, document_title, requesting_user,
-                profile_id, profile_name_display, status, error_reason
+                profile_id, profile_name_display, printer_name, status, error_reason
             ) VALUES (
                 @id, @jid, @created, @fname, @out,
                 @bytes, @pages, @doc, @user,
-                @pid, @pname, @status, @err
+                @pid, @pname, @prname, @status, @err
             )
             ON CONFLICT(id) DO UPDATE SET
                 file_name = excluded.file_name,
                 output_path = excluded.output_path,
                 file_size_bytes = excluded.file_size_bytes,
                 page_count = excluded.page_count,
+                printer_name = excluded.printer_name,
                 status = excluded.status,
                 error_reason = excluded.error_reason;
             """;
@@ -237,6 +259,7 @@ public sealed class HistoryStore
         cmd.Parameters.AddWithValue("@user", entry.RequestingUser);
         cmd.Parameters.AddWithValue("@pid", entry.ProfileId);
         cmd.Parameters.AddWithValue("@pname", entry.ProfileNameDisplay);
+        cmd.Parameters.AddWithValue("@prname", entry.PrinterName ?? "");
         cmd.Parameters.AddWithValue("@status", entry.Status.ToString());
         cmd.Parameters.AddWithValue("@err", (object?)entry.ErrorReason ?? DBNull.Value);
         cmd.ExecuteNonQuery();
@@ -254,7 +277,7 @@ public sealed class HistoryStore
         }
         if (!string.IsNullOrWhiteSpace(search))
         {
-            clauses.Add("(file_name LIKE @q OR document_title LIKE @q OR profile_name_display LIKE @q OR output_path LIKE @q)");
+            clauses.Add("(file_name LIKE @q OR document_title LIKE @q OR profile_name_display LIKE @q OR printer_name LIKE @q OR output_path LIKE @q)");
             cmd.Parameters.AddWithValue("@q", $"%{search.Trim()}%");
         }
 
@@ -349,6 +372,7 @@ public sealed class HistoryStore
         cmd.Parameters.AddWithValue("@snap", job.ProfileSnapshotJson);
         cmd.Parameters.AddWithValue("@pid", job.ProfileId);
         cmd.Parameters.AddWithValue("@pname", job.ProfileNameDisplay);
+        cmd.Parameters.AddWithValue("@prname", job.PrinterName ?? "");
         cmd.Parameters.AddWithValue("@doc", job.DocumentTitle);
         cmd.Parameters.AddWithValue("@user", job.RequestingUser);
         cmd.Parameters.AddWithValue("@pages", job.PageCount);
@@ -366,6 +390,7 @@ public sealed class HistoryStore
         ProfileSnapshotJson = r.GetString(r.GetOrdinal("profile_snapshot_json")),
         ProfileId = r.GetString(r.GetOrdinal("profile_id")),
         ProfileNameDisplay = r.GetString(r.GetOrdinal("profile_name_display")),
+        PrinterName = r.IsDBNull(r.GetOrdinal("printer_name")) ? "" : r.GetString(r.GetOrdinal("printer_name")),
         DocumentTitle = r.GetString(r.GetOrdinal("document_title")),
         RequestingUser = r.GetString(r.GetOrdinal("requesting_user")),
         PageCount = r.GetInt32(r.GetOrdinal("page_count")),
@@ -387,6 +412,7 @@ public sealed class HistoryStore
         RequestingUser = r.GetString(r.GetOrdinal("requesting_user")),
         ProfileId = r.GetString(r.GetOrdinal("profile_id")),
         ProfileNameDisplay = r.GetString(r.GetOrdinal("profile_name_display")),
+        PrinterName = r.IsDBNull(r.GetOrdinal("printer_name")) ? "" : r.GetString(r.GetOrdinal("printer_name")),
         Status = Enum.Parse<JobStatus>(r.GetString(r.GetOrdinal("status"))),
         ErrorReason = r.IsDBNull(r.GetOrdinal("error_reason")) ? null : r.GetString(r.GetOrdinal("error_reason")),
     };

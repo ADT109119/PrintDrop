@@ -158,7 +158,8 @@ public sealed class JobPipeline : IAsyncDisposable
             job.DocumentTitle,
             job.RequestingUser,
             profile.Name,
-            pageCount);
+            pageCount,
+            job.PrinterName);
 
         var saveResult = _output.SavePdf(sourcePath, profile, namingCtx);
         if (!saveResult.Success || string.IsNullOrWhiteSpace(saveResult.FinalPath))
@@ -188,6 +189,7 @@ public sealed class JobPipeline : IAsyncDisposable
             RequestingUser = job.RequestingUser,
             ProfileId = profile.Id,
             ProfileNameDisplay = profile.Name,
+            PrinterName = job.PrinterName,
             Status = JobStatus.Saved,
             ErrorReason = null,
         });
@@ -240,6 +242,7 @@ public sealed class JobPipeline : IAsyncDisposable
             RequestingUser = job.RequestingUser,
             ProfileId = profile.Id,
             ProfileNameDisplay = profile.Name,
+            PrinterName = job.PrinterName,
             Status = JobStatus.Failed,
             ErrorReason = reason,
         });

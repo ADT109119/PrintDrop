@@ -5,12 +5,13 @@ using System.Reflection;
 using System.Windows.Forms;
 using PDFSaver.Core.Models;
 using PDFSaver.Core.Processing;
+using PDFSaver.Core.SystemIntegration;
 using PDFSaver.Services;
 
 namespace PDFSaver.UI;
 
 /// <summary>
-/// Tabbed configuration window for Profile management, General/Installer settings, and About information.
+/// Tabbed configuration window for Profile management, Virtual Printer management, General settings, and About information.
 /// </summary>
 public sealed class SettingsForm : Form
 {
@@ -36,9 +37,14 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _numRetDays = new();
     private readonly ComboBox _cboRetMode = new();
 
+    private readonly ListBox _printerList = new();
+    private readonly TextBox _txtManagedPrinterName = new();
+    private readonly ComboBox _cboPrinterProfile = new();
+    private readonly TextBox _txtPrinterEndpoint = new();
+    private readonly Label _lblPrinterStatus = new();
+
     private readonly CheckBox _chkAutostart = new();
     private readonly NumericUpDown _numPort = new();
-    private readonly TextBox _txtPrinterName = new();
     private readonly NumericUpDown _numMaxJobMb = new();
     private readonly CheckBox _chkBalloon = new();
     private readonly NumericUpDown _numFailedDays = new();
@@ -47,12 +53,14 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _numFallbackFiles = new();
     private readonly NumericUpDown _numFallbackDays = new();
     private readonly ComboBox _cboFallbackMode = new();
-    private readonly Label _lblPrinterStatus = new();
     private Image? _aboutLogo;
     private Font? _aboutTitleFont;
 
     private string? _editingProfileId;
+    private string? _editingPrinterId;
+    private Dictionary<string, PrinterInfo> _installedPrintersCache = new(StringComparer.OrdinalIgnoreCase);
     private bool _suppressListChange;
+    private bool _suppressPrinterListChange;
     private bool _suppressRetModeConfirm;
 
     public SettingsForm(AppRuntime runtime)
@@ -68,14 +76,17 @@ public sealed class SettingsForm : Form
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var tabProfiles = new TabPage("Profile 設定");
-        var tabGeneral = new TabPage("一般與安裝");
+        var tabPrinters = new TabPage("印表機管理");
+        var tabGeneral = new TabPage("一般設定");
         var tabAbout = new TabPage("關於");
 
         BuildProfilesTab(tabProfiles);
+        BuildPrintersTab(tabPrinters);
         BuildGeneralTab(tabGeneral);
         BuildAboutTab(tabAbout);
 
         tabs.TabPages.Add(tabProfiles);
+        tabs.TabPages.Add(tabPrinters);
         tabs.TabPages.Add(tabGeneral);
         tabs.TabPages.Add(tabAbout);
         Controls.Add(tabs);
@@ -88,7 +99,8 @@ public sealed class SettingsForm : Form
 
         LoadProfileList();
         LoadGeneralSettings();
-        RefreshPrinterStatus();
+        RefreshInstalledPrintersCache();
+        LoadPrinterList();
     }
 
     private static Button CreateButton(string text, int minWidth = 96, int minHeight = 32) => new()
@@ -287,7 +299,7 @@ public sealed class SettingsForm : Form
 
         var lblTokens = new Label
         {
-            Text = "可用 Token：{yyyy} {MM} {dd} {HH} {mm} {ss} {yyyy-MM-dd} {HHmmss} {datetime} {seq:000} {doc} {user} {profile} {pages} {n}",
+            Text = "可用 Token：{yyyy} {MM} {dd} {HH} {mm} {ss} {yyyy-MM-dd} {HHmmss} {datetime} {seq:000} {doc} {user} {profile} {printer} {pages} {n}",
             ForeColor = Color.DimGray,
             AutoSize = true,
             MaximumSize = new Size(420, 0),
@@ -343,6 +355,199 @@ public sealed class SettingsForm : Form
         layout.Controls.Add(rightScroll, 1, 0);
     }
 
+    private void BuildPrintersTab(TabPage page)
+    {
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Margin = new Padding(0),
+            Padding = new Padding(0)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 280));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        page.Controls.Add(layout);
+
+        // Left: virtual printer list + CRUD buttons
+        var leftPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8), Margin = new Padding(0) };
+        _printerList.Dock = DockStyle.Fill;
+        _printerList.SelectedIndexChanged += (_, _) => OnSelectedPrinterChanged();
+
+        var leftButtons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+        var btnAddPrinter = CreateButton("新增", 68, 30);
+        var btnDupPrinter = CreateButton("複製", 68, 30);
+        var btnDelPrinter = CreateButton("刪除", 68, 30);
+        var btnRefreshPrinters = CreateButton("重新整理狀態", 220, 32);
+        btnAddPrinter.Click += (_, _) => AddNewPrinter();
+        btnDupPrinter.Click += (_, _) => DuplicateSelectedPrinter();
+        btnDelPrinter.Click += async (_, _) => await DeleteSelectedPrinterAsync();
+        btnRefreshPrinters.Click += (_, _) => RefreshPrintersStatusAndList();
+        leftButtons.Controls.AddRange(new Control[] { btnAddPrinter, btnDupPrinter, btnDelPrinter, btnRefreshPrinters });
+
+        leftPanel.Controls.Add(_printerList);
+        leftPanel.Controls.Add(leftButtons);
+        layout.Controls.Add(leftPanel, 0, 0);
+
+        // Right: scrollable editor + UAC installer actions
+        var rightScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(12), Margin = new Padding(0) };
+        var table = new TableLayoutPanel
+        {
+            AutoSize = true,
+            Dock = DockStyle.Top,
+            ColumnCount = 2,
+            Padding = new Padding(4, 4, 16, 12),
+        };
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        int r = 0;
+        void AddRow(string label, Control ctrl)
+        {
+            table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            table.Controls.Add(new Label
+            {
+                Text = label,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(0, 7, 10, 7)
+            }, 0, r);
+            ctrl.Dock = DockStyle.Fill;
+            ctrl.Margin = new Padding(0, 4, 0, 4);
+            table.Controls.Add(ctrl, 1, r);
+            r++;
+        }
+
+        AddRow("虛擬印表機名稱：", _txtManagedPrinterName);
+
+        _cboPrinterProfile.DropDownStyle = ComboBoxStyle.DropDownList;
+        AddRow("套用 Profile：", _cboPrinterProfile);
+
+        _txtPrinterEndpoint.ReadOnly = true;
+        AddRow("IPP 端點位址：", _txtPrinterEndpoint);
+
+        _lblPrinterStatus.AutoSize = true;
+        _lblPrinterStatus.MaximumSize = new Size(360, 0);
+        _lblPrinterStatus.Margin = new Padding(0, 6, 0, 6);
+        AddRow("Windows 安裝狀態：", _lblPrinterStatus);
+
+        var btnSavePrinter = CreateButton("儲存此印表機", 150, 34);
+        btnSavePrinter.Margin = new Padding(0, 8, 0, 12);
+        btnSavePrinter.Click += async (_, _) => await SaveCurrentPrinterAsync();
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(btnSavePrinter, 1, r++);
+
+        // Single-printer UAC actions
+        var grpSingle = new GroupBox
+        {
+            Text = "目前選取印表機操作（UAC 提權）",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(12, 8, 12, 10),
+            Margin = new Padding(0, 4, 0, 10)
+        };
+        var singleInner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            ColumnCount = 1,
+            Margin = new Padding(0)
+        };
+        singleInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        singleInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var singleBtns = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            MaximumSize = new Size(520, 0)
+        };
+        var btnInstall = CreateButton("安裝此印表機", 118, 32);
+        var btnRepair = CreateButton("修復此印表機", 118, 32);
+        var btnUninstall = CreateButton("移除此印表機", 118, 32);
+        var btnTestPrint = CreateButton("送出測試頁", 110, 32);
+        btnInstall.Click += async (_, _) => await RunSelectedPrinterInstallerAsync("--install");
+        btnRepair.Click += async (_, _) => await RunSelectedPrinterInstallerAsync("--repair");
+        btnUninstall.Click += async (_, _) => await RunSelectedPrinterInstallerAsync("--uninstall");
+        btnTestPrint.Click += (_, _) => SendSelfTestPage();
+        singleBtns.Controls.AddRange(new Control[] { btnInstall, btnRepair, btnUninstall, btnTestPrint });
+        singleInner.Controls.Add(singleBtns, 0, 0);
+        grpSingle.Controls.Add(singleInner);
+
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(grpSingle, 0, r);
+        table.SetColumnSpan(grpSingle, 2);
+        r++;
+
+        // Batch UAC actions (single elevation for all managed printers)
+        var grpBatch = new GroupBox
+        {
+            Text = "批次管理全部印表機（單次 UAC 提權）",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(12, 8, 12, 10),
+            Margin = new Padding(0, 0, 0, 10)
+        };
+        var batchInner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            ColumnCount = 1,
+            Margin = new Padding(0)
+        };
+        batchInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        batchInner.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var batchBtns = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            MaximumSize = new Size(520, 0)
+        };
+        var btnInstallMissing = CreateButton("安裝全部未安裝", 136, 32);
+        var btnRepairAll = CreateButton("全部修復", 104, 32);
+        var btnUninstallAll = CreateButton("移除全部", 104, 32);
+        btnInstallMissing.Click += async (_, _) => await RunBatchPrintersInstallerAsync("--install", onlyUninstalled: true);
+        btnRepairAll.Click += async (_, _) => await RunBatchPrintersInstallerAsync("--repair", onlyUninstalled: false);
+        btnUninstallAll.Click += async (_, _) => await RunBatchPrintersInstallerAsync("--uninstall", onlyUninstalled: false);
+        batchBtns.Controls.AddRange(new Control[] { btnInstallMissing, btnRepairAll, btnUninstallAll });
+        batchInner.Controls.Add(batchBtns, 0, 0);
+        grpBatch.Controls.Add(batchInner);
+
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(grpBatch, 0, r);
+        table.SetColumnSpan(grpBatch, 2);
+        r++;
+
+        var lblPrinterHint = new Label
+        {
+            Text = "說明：所有虛擬印表機共用同一個本機 IPP 監聽埠號（於「一般設定」修改），各自擁有獨立 IPP 端點與 UUID。" +
+                   "可針對指定印表機名稱列印的軟體新增對應名稱，並可各別綁定專屬 Profile（或保持跟隨目前使用中的 Profile）。" +
+                   "若變更監聽埠號，請點擊「全部修復」同步更新 Windows 印表機連接埠。",
+            ForeColor = Color.DimGray,
+            AutoSize = true,
+            MaximumSize = new Size(460, 0),
+            Margin = new Padding(0, 2, 0, 6)
+        };
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(lblPrinterHint, 0, r);
+        table.SetColumnSpan(lblPrinterHint, 2);
+
+        rightScroll.Controls.Add(table);
+        layout.Controls.Add(rightScroll, 1, 0);
+    }
+
     private void BuildGeneralTab(TabPage page)
     {
         var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(14) };
@@ -389,7 +594,6 @@ public sealed class SettingsForm : Form
         _numPort.Maximum = 65535;
         _numPort.Width = 110;
         AddRow("本機 IPP 監聽埠號：", _numPort);
-        AddRow("虛擬印表機名稱：", _txtPrinterName);
 
         _numMaxJobMb.Minimum = 1;
         _numMaxJobMb.Maximum = 2048;
@@ -461,50 +665,6 @@ public sealed class SettingsForm : Form
         btnSaveGeneral.Click += async (_, _) => await SaveGeneralSettingsAsync();
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         panel.Controls.Add(btnSaveGeneral, 1, r++);
-
-        // Printer installer box
-        var grpInstall = new GroupBox
-        {
-            Text = "虛擬印表機安裝與修復（UAC 提權）",
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(12)
-        };
-        var instFlow = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = 1
-        };
-        _lblPrinterStatus.AutoSize = true;
-        _lblPrinterStatus.MaximumSize = new Size(680, 0);
-        _lblPrinterStatus.Margin = new Padding(0, 4, 0, 10);
-
-        var instBtns = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = true
-        };
-        var btnInstall = CreateButton("安裝印表機", 115, 32);
-        var btnRepair = CreateButton("修復印表機", 115, 32);
-        var btnUninstall = CreateButton("移除印表機", 115, 32);
-        var btnTestPrint = CreateButton("送出測試頁", 115, 32);
-        btnInstall.Click += async (_, _) => await RunElevatedInstallerAsync("--install");
-        btnRepair.Click += async (_, _) => await RunElevatedInstallerAsync("--repair");
-        btnUninstall.Click += async (_, _) => await RunElevatedInstallerAsync("--uninstall");
-        btnTestPrint.Click += (_, _) => SendSelfTestPage();
-        instBtns.Controls.AddRange(new Control[] { btnInstall, btnRepair, btnUninstall, btnTestPrint });
-
-        instFlow.Controls.Add(_lblPrinterStatus);
-        instFlow.Controls.Add(instBtns);
-        grpInstall.Controls.Add(instFlow);
-
-        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        panel.Controls.Add(grpInstall, 0, r);
-        panel.SetColumnSpan(grpInstall, 2);
-        r++;
 
         // Bundle export/import/reset
         var bundleBtns = new FlowLayoutPanel
@@ -902,7 +1062,8 @@ public sealed class SettingsForm : Form
             Name = string.IsNullOrWhiteSpace(_txtProfName.Text) ? "Profile" : _txtProfName.Text,
             Output = new OutputOptions { Folder = _txtFolder.Text }
         };
-        _lblPreview.Text = NamingEngine.RenderPreview(tempNaming, tempProfile);
+        var samplePrinter = _runtime.ProfileManager.GetPrinters().FirstOrDefault()?.Name ?? "PrintDrop";
+        _lblPreview.Text = NamingEngine.RenderPreview(tempNaming, tempProfile, samplePrinter: samplePrinter);
     }
 
     private void ConfirmPermanentDeleteIfSelected(ComboBox combo)
@@ -973,6 +1134,7 @@ public sealed class SettingsForm : Form
 
         _runtime.ProfileManager.UpsertProfile(existing);
         LoadProfileList(existing.Id);
+        LoadPrinterList(_editingPrinterId);
         MessageBox.Show(this, $"已儲存 Profile「{existing.Name}」。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -982,6 +1144,7 @@ public sealed class SettingsForm : Form
         p.Name = $"新 Profile {_runtime.ProfileManager.GetProfiles().Count + 1}";
         _runtime.ProfileManager.UpsertProfile(p);
         LoadProfileList(p.Id);
+        LoadPrinterList(_editingPrinterId);
     }
 
     private void DuplicateSelectedProfile()
@@ -994,6 +1157,7 @@ public sealed class SettingsForm : Form
         copy.Name = $"{src.Name} (複本)";
         _runtime.ProfileManager.UpsertProfile(copy);
         LoadProfileList(copy.Id);
+        LoadPrinterList(_editingPrinterId);
     }
 
     private void DeleteSelectedProfile()
@@ -1008,12 +1172,13 @@ public sealed class SettingsForm : Form
         var target = _runtime.ProfileManager.GetProfile(_editingProfileId);
         if (target == null) return;
 
-        var dr = MessageBox.Show(this, $"確定刪除 Profile「{target.Name}」？\n（過往歷史紀錄仍會保留原名稱。）",
+        var dr = MessageBox.Show(this, $"確定刪除 Profile「{target.Name}」？\n（過往歷史紀錄仍會保留原名稱；綁定此 Profile 的印表機將改回跟隨目前使用中的 Profile。）",
             "刪除 Profile", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         if (dr != DialogResult.Yes) return;
 
         _runtime.ProfileManager.DeleteProfile(target.Id);
         LoadProfileList();
+        LoadPrinterList(_editingPrinterId);
     }
 
     private void SetSelectedProfileActive()
@@ -1023,13 +1188,352 @@ public sealed class SettingsForm : Form
         LoadProfileList(_editingProfileId);
     }
 
+    private void RefreshInstalledPrintersCache()
+    {
+        _installedPrintersCache = _runtime.PrinterService.GetAllInstalledPrinters();
+    }
+
+    private void RefreshPrintersStatusAndList()
+    {
+        RefreshInstalledPrintersCache();
+        LoadPrinterList(_editingPrinterId);
+    }
+
+    private void LoadPrinterList(string? selectId = null)
+    {
+        _suppressPrinterListChange = true;
+        try
+        {
+            _printerList.Items.Clear();
+            var printers = _runtime.ProfileManager.GetPrinters();
+            string? targetId = selectId ?? _editingPrinterId ?? printers.FirstOrDefault()?.Id;
+            int selectIdx = 0;
+
+            for (int i = 0; i < printers.Count; i++)
+            {
+                var pr = printers[i];
+                string badge = FormatPrinterStatusBadge(pr.Name);
+                _printerList.Items.Add(new PrinterListItem(pr.Id, $"{pr.Name} {badge}"));
+                if (string.Equals(pr.Id, targetId, StringComparison.OrdinalIgnoreCase))
+                    selectIdx = i;
+            }
+            if (_printerList.Items.Count > 0)
+                _printerList.SelectedIndex = selectIdx;
+        }
+        finally
+        {
+            _suppressPrinterListChange = false;
+        }
+        OnSelectedPrinterChanged();
+    }
+
+    private string FormatPrinterStatusBadge(string printerName)
+    {
+        if (!_installedPrintersCache.TryGetValue(printerName, out var info) || !info.Exists)
+            return "[未安裝]";
+        return string.Equals(info.DriverName, "Microsoft IPP Class Driver", StringComparison.OrdinalIgnoreCase)
+            ? "[已安裝]"
+            : "[驅動不符]";
+    }
+
+    private void ReloadPrinterProfileCombo(string? selectedProfileId)
+    {
+        _cboPrinterProfile.Items.Clear();
+        _cboPrinterProfile.Items.Add(new PrinterProfileItem(null, "（跟隨目前使用中的 Profile）"));
+        int selectedIdx = 0;
+        var profiles = _runtime.ProfileManager.GetProfiles();
+        for (int i = 0; i < profiles.Count; i++)
+        {
+            _cboPrinterProfile.Items.Add(new PrinterProfileItem(profiles[i].Id, profiles[i].Name));
+            if (!string.IsNullOrWhiteSpace(selectedProfileId)
+                && string.Equals(profiles[i].Id, selectedProfileId, StringComparison.OrdinalIgnoreCase))
+            {
+                selectedIdx = i + 1;
+            }
+        }
+        _cboPrinterProfile.SelectedIndex = selectedIdx;
+    }
+
+    private void OnSelectedPrinterChanged()
+    {
+        if (_suppressPrinterListChange) return;
+        if (_printerList.SelectedItem is not PrinterListItem item) return;
+        var pr = _runtime.ProfileManager.GetPrinter(item.Id);
+        if (pr == null) return;
+
+        _editingPrinterId = pr.Id;
+        _txtManagedPrinterName.Text = pr.Name;
+        ReloadPrinterProfileCombo(pr.ProfileId);
+        int port = _runtime.ProfileManager.GetSettings().ListenPort;
+        _txtPrinterEndpoint.Text = $"http://localhost:{port}{pr.EndpointPath}";
+        UpdateSelectedPrinterStatusLabel(pr.Name);
+    }
+
+    private void UpdateSelectedPrinterStatusLabel(string printerName)
+    {
+        if (!_installedPrintersCache.TryGetValue(printerName, out var info) || !info.Exists)
+        {
+            _lblPrinterStatus.Text = $"「{printerName}」：尚未安裝於 Windows";
+            _lblPrinterStatus.ForeColor = Color.Firebrick;
+        }
+        else
+        {
+            _lblPrinterStatus.Text = $"「{info.Name}」：已安裝（驅動：{info.DriverName}，連接埠：{info.PortName}）";
+            _lblPrinterStatus.ForeColor = string.Equals(info.DriverName, "Microsoft IPP Class Driver", StringComparison.OrdinalIgnoreCase)
+                ? Color.DarkGreen
+                : Color.DarkOrange;
+        }
+    }
+
+    private async Task SaveCurrentPrinterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editingPrinterId)) return;
+        var existing = _runtime.ProfileManager.GetPrinter(_editingPrinterId);
+        if (existing == null) return;
+
+        string oldName = existing.Name;
+        string newName = _txtManagedPrinterName.Text.Trim();
+        string? boundProfileId = (_cboPrinterProfile.SelectedItem as PrinterProfileItem)?.ProfileId;
+
+        try
+        {
+            existing.Name = newName;
+            existing.ProfileId = boundProfileId;
+            var saved = _runtime.ProfileManager.UpsertPrinter(existing);
+
+            RefreshInstalledPrintersCache();
+            LoadPrinterList(saved.Id);
+            UpdateNamingPreview();
+
+            bool renamed = !string.Equals(oldName, saved.Name, StringComparison.OrdinalIgnoreCase);
+            bool oldWasInstalled = renamed && _installedPrintersCache.ContainsKey(oldName);
+            if (oldWasInstalled)
+            {
+                var dr = MessageBox.Show(
+                    this,
+                    $"已將印表機設定更名為「{saved.Name}」。\n\n系統中仍存在舊名稱的 Windows 印表機「{oldName}」，是否要立即透過 UAC 移除舊名稱並安裝新名稱「{saved.Name}」？",
+                    "印表機名稱已變更",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                if (dr == DialogResult.Yes)
+                {
+                    int port = _runtime.ProfileManager.GetSettings().ListenPort;
+                    await ExecuteElevatedInstallAsync("--uninstall", new[] { new VirtualPrinterConfig { Name = oldName, Uuid = saved.Uuid, EndpointPath = saved.EndpointPath } }, showSuccessDialog: false);
+                    await ExecuteElevatedInstallAsync("--install", new[] { saved }, showSuccessDialog: true);
+                    return;
+                }
+            }
+
+            MessageBox.Show(this, $"已儲存印表機「{saved.Name}」。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"儲存失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void AddNewPrinter()
+    {
+        var existing = _runtime.ProfileManager.GetPrinters();
+        string candidate;
+        int n = existing.Count + 1;
+        do
+        {
+            candidate = $"PrintDrop-{n}";
+            n++;
+        } while (existing.Any(p => string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)));
+
+        var created = _runtime.ProfileManager.UpsertPrinter(new VirtualPrinterConfig
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            Name = candidate,
+            Uuid = Guid.NewGuid().ToString("D"),
+            EndpointPath = "",
+            ProfileId = null,
+        });
+        LoadPrinterList(created.Id);
+        _txtManagedPrinterName.Focus();
+        _txtManagedPrinterName.SelectAll();
+    }
+
+    private void DuplicateSelectedPrinter()
+    {
+        if (string.IsNullOrWhiteSpace(_editingPrinterId)) return;
+        var src = _runtime.ProfileManager.GetPrinter(_editingPrinterId);
+        if (src == null) return;
+
+        var existing = _runtime.ProfileManager.GetPrinters();
+        string candidate = $"{src.Name} (複本)";
+        int n = 2;
+        while (existing.Any(p => string.Equals(p.Name, candidate, StringComparison.OrdinalIgnoreCase)))
+        {
+            candidate = $"{src.Name} ({n})";
+            n++;
+        }
+
+        var created = _runtime.ProfileManager.UpsertPrinter(new VirtualPrinterConfig
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            Name = candidate,
+            Uuid = Guid.NewGuid().ToString("D"),
+            EndpointPath = "",
+            ProfileId = src.ProfileId,
+        });
+        LoadPrinterList(created.Id);
+    }
+
+    private async Task DeleteSelectedPrinterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editingPrinterId)) return;
+        if (_runtime.ProfileManager.GetPrinters().Count <= 1)
+        {
+            MessageBox.Show(this, "至少須保留一台虛擬印表機，無法刪除最後一筆。", "PrintDrop",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var target = _runtime.ProfileManager.GetPrinter(_editingPrinterId);
+        if (target == null) return;
+
+        bool installed = _installedPrintersCache.ContainsKey(target.Name);
+        if (installed)
+        {
+            var dr = MessageBox.Show(
+                this,
+                $"印表機「{target.Name}」目前已安裝於 Windows。\n\n[是] 同時透過 UAC 從 Windows 移除並刪除設定\n[否] 僅從 PrintDrop 清單刪除設定\n[取消] 不動作",
+                "刪除虛擬印表機",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+            if (dr == DialogResult.Cancel) return;
+            if (dr == DialogResult.Yes)
+                await ExecuteElevatedInstallAsync("--uninstall", new[] { target }, showSuccessDialog: false);
+        }
+        else
+        {
+            var dr = MessageBox.Show(this, $"確定刪除印表機設定「{target.Name}」？",
+                "刪除虛擬印表機", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (dr != DialogResult.Yes) return;
+        }
+
+        _runtime.ProfileManager.DeletePrinter(target.Id);
+        RefreshInstalledPrintersCache();
+        LoadPrinterList();
+        UpdateNamingPreview();
+    }
+
+    private VirtualPrinterConfig? ResolveSelectedPrinterForAction()
+    {
+        if (string.IsNullOrWhiteSpace(_editingPrinterId))
+            return _runtime.ProfileManager.GetPrinters().FirstOrDefault();
+
+        var saved = _runtime.ProfileManager.GetPrinter(_editingPrinterId);
+        if (saved == null) return null;
+
+        string editedName = _txtManagedPrinterName.Text.Trim();
+        string? editedProfileId = (_cboPrinterProfile.SelectedItem as PrinterProfileItem)?.ProfileId;
+        bool hasUnsavedEdits = !string.Equals(saved.Name, editedName, StringComparison.Ordinal)
+            || !string.Equals(saved.ProfileId ?? "", editedProfileId ?? "", StringComparison.OrdinalIgnoreCase);
+
+        if (hasUnsavedEdits && !string.IsNullOrWhiteSpace(editedName))
+        {
+            try
+            {
+                saved.Name = editedName;
+                saved.ProfileId = editedProfileId;
+                saved = _runtime.ProfileManager.UpsertPrinter(saved);
+                LoadPrinterList(saved.Id);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"印表機設定無效：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return null;
+            }
+        }
+
+        return saved;
+    }
+
+    private async Task RunSelectedPrinterInstallerAsync(string verb)
+    {
+        var target = ResolveSelectedPrinterForAction();
+        if (target == null) return;
+        await ExecuteElevatedInstallAsync(verb, new[] { target }, showSuccessDialog: true);
+    }
+
+    private async Task RunBatchPrintersInstallerAsync(string verb, bool onlyUninstalled)
+    {
+        RefreshInstalledPrintersCache();
+        var all = _runtime.ProfileManager.GetPrinters();
+        var targets = onlyUninstalled
+            ? all.Where(p => !_installedPrintersCache.ContainsKey(p.Name)).ToList()
+            : all.ToList();
+
+        if (targets.Count == 0)
+        {
+            MessageBox.Show(this, onlyUninstalled ? "清單中所有印表機皆已安裝。" : "目前沒有可操作的印表機。",
+                "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        if (verb == "--uninstall")
+        {
+            var dr = MessageBox.Show(
+                this,
+                $"確定透過 UAC 從 Windows 移除全部 {targets.Count} 台虛擬印表機？\n（PrintDrop 內的印表機設定清單與 PDF 檔案將會保留。）",
+                "批次移除印表機",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (dr != DialogResult.Yes) return;
+        }
+
+        await ExecuteElevatedInstallAsync(verb, targets, showSuccessDialog: true);
+    }
+
+    private async Task ExecuteElevatedInstallAsync(
+        string verb,
+        IReadOnlyList<VirtualPrinterConfig> targets,
+        bool showSuccessDialog)
+    {
+        int port = (int)_numPort.Value;
+        if (verb != "--uninstall")
+            await _runtime.StopListenerAsync();
+
+        Enabled = false;
+        try
+        {
+            var res = await InstallerCli.LaunchElevatedBatchAsync(verb, port, targets);
+            if (verb == "--install" && res.ExitCode == 0 && _chkAutostart.Checked)
+            {
+                var exeTarget = File.Exists(_runtime.Paths.InstalledExePath)
+                    ? _runtime.Paths.InstalledExePath
+                    : (Environment.ProcessPath ?? _runtime.Paths.InstalledExePath);
+                try { _runtime.AutostartService.SetEnabled(true, exeTarget); } catch { }
+            }
+
+            if (showSuccessDialog || res.ExitCode != 0)
+            {
+                MessageBox.Show(
+                    this,
+                    res.Message,
+                    res.ExitCode == 0 ? "PrintDrop 安裝精靈" : "PrintDrop 安裝失敗",
+                    MessageBoxButtons.OK,
+                    res.ExitCode == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+            }
+        }
+        finally
+        {
+            Enabled = true;
+            if (verb != "--uninstall")
+                _runtime.StartListener();
+            RefreshPrintersStatusAndList();
+        }
+    }
+
     private void LoadGeneralSettings()
     {
         var s = _runtime.ProfileManager.GetSettings();
         _chkAutostart.Checked = s.AutostartEnabled;
         _chkBalloon.Checked = s.ShowBalloonNotifications;
         _numPort.Value = Math.Clamp(s.ListenPort, 1, 65535);
-        _txtPrinterName.Text = s.PrinterName;
         _numMaxJobMb.Value = Math.Clamp(s.MaxJobSizeMb, 1, 2048);
         _numFailedDays.Value = Math.Clamp(s.FailedRetentionDays, 0, 3650);
         _numFailedMax.Value = Math.Clamp(s.FailedMaxFiles, 1, 5000);
@@ -1046,14 +1550,12 @@ public sealed class SettingsForm : Form
     {
         var oldSettings = _runtime.ProfileManager.GetSettings();
         int newPort = (int)_numPort.Value;
-        string printerName = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? "PrintDrop" : _txtPrinterName.Text.Trim();
 
         _runtime.ProfileManager.UpdateSettings(s =>
         {
             s.AutostartEnabled = _chkAutostart.Checked;
             s.ShowBalloonNotifications = _chkBalloon.Checked;
             s.ListenPort = newPort;
-            s.PrinterName = printerName;
             s.MaxJobSizeMb = (int)_numMaxJobMb.Value;
             s.FailedRetentionDays = (int)_numFailedDays.Value;
             s.FailedMaxFiles = (int)_numFailedMax.Value;
@@ -1078,11 +1580,16 @@ public sealed class SettingsForm : Form
             MessageBox.Show(this, $"寫入開機自啟失敗：{ex.Message}", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        if (oldSettings.ListenPort != newPort)
+        bool portChanged = oldSettings.ListenPort != newPort;
+        if (portChanged)
             await _runtime.RestartListenerAsync();
 
-        RefreshPrinterStatus();
-        MessageBox.Show(this, "已儲存一般設定。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        LoadPrinterList(_editingPrinterId);
+
+        string msg = portChanged
+            ? "已儲存一般設定。\n\n提醒：由於本機 IPP 監聽埠號已變更，請至「印表機管理」分頁點擊「全部修復」以同步更新 Windows 印表機連接埠。"
+            : "已儲存一般設定。";
+        MessageBox.Show(this, msg, "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ClearFailedFiles()
@@ -1106,70 +1613,13 @@ public sealed class SettingsForm : Form
         MessageBox.Show(this, $"已清除 {deleted} 個檔案。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    private void RefreshPrinterStatus()
-    {
-        var name = string.IsNullOrWhiteSpace(_txtPrinterName.Text)
-            ? _runtime.ProfileManager.GetSettings().PrinterName
-            : _txtPrinterName.Text.Trim();
-        var info = _runtime.PrinterService.GetPrinterInfo(name);
-        if (!info.Exists)
-        {
-            _lblPrinterStatus.Text = $"印表機「{name}」：尚未安裝";
-            _lblPrinterStatus.ForeColor = Color.Firebrick;
-        }
-        else
-        {
-            _lblPrinterStatus.Text = $"印表機「{info.Name}」：已安裝（驅動：{info.DriverName}，連接埠：{info.PortName}）";
-            _lblPrinterStatus.ForeColor = string.Equals(info.DriverName, "Microsoft IPP Class Driver", StringComparison.OrdinalIgnoreCase)
-                ? Color.DarkGreen
-                : Color.DarkOrange;
-        }
-    }
-
-    private async Task RunElevatedInstallerAsync(string verb)
-    {
-        var s = _runtime.ProfileManager.GetSettings();
-        int port = (int)_numPort.Value;
-        string printer = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? s.PrinterName : _txtPrinterName.Text.Trim();
-
-        if (verb != "--uninstall")
-            await _runtime.StopListenerAsync();
-
-        Enabled = false;
-        try
-        {
-            var res = await InstallerCli.LaunchElevatedAsync(verb, port, printer, s.PrinterUuid);
-            if (verb == "--install" && res.ExitCode == 0 && _chkAutostart.Checked)
-            {
-                var exeTarget = File.Exists(_runtime.Paths.InstalledExePath)
-                    ? _runtime.Paths.InstalledExePath
-                    : (Environment.ProcessPath ?? _runtime.Paths.InstalledExePath);
-                try { _runtime.AutostartService.SetEnabled(true, exeTarget); } catch { }
-            }
-
-            MessageBox.Show(
-                this,
-                res.Message,
-                res.ExitCode == 0 ? "PrintDrop 安裝精靈" : "PrintDrop 安裝失敗",
-                MessageBoxButtons.OK,
-                res.ExitCode == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Error);
-        }
-        finally
-        {
-            Enabled = true;
-            if (verb != "--uninstall")
-                _runtime.StartListener();
-            RefreshPrinterStatus();
-        }
-    }
-
     private void SendSelfTestPage()
     {
-        var s = _runtime.ProfileManager.GetSettings();
-        string printer = string.IsNullOrWhiteSpace(_txtPrinterName.Text) ? s.PrinterName : _txtPrinterName.Text.Trim();
+        var target = ResolveSelectedPrinterForAction();
+        string printer = target?.Name ?? _runtime.ProfileManager.GetSettings().PrinterName;
         try
         {
-            _runtime.PrinterService.SendSelfTestPage(printer, "PrintDrop Test Page");
+            _runtime.PrinterService.SendSelfTestPage(printer, $"PrintDrop Test Page ({printer})");
             MessageBox.Show(this, $"已送出測試頁至「{printer}」，請稍候查看托盤通知或歷史清單。", "PrintDrop",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1196,6 +1646,7 @@ public sealed class SettingsForm : Form
             _runtime.ProfileManager.ImportBundle(dlg.FileName);
             LoadProfileList();
             LoadGeneralSettings();
+            RefreshPrintersStatusAndList();
             await _runtime.RestartListenerAsync();
             MessageBox.Show(this, "設定匯入完成。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -1207,13 +1658,14 @@ public sealed class SettingsForm : Form
 
     private async Task ResetDefaultsAsync()
     {
-        var dr = MessageBox.Show(this, "確定將所有 Profile 與一般設定重設為預設值？（歷史紀錄不受影響）", "重設預設值",
+        var dr = MessageBox.Show(this, "確定將所有 Profile、印表機設定與一般設定重設為預設值？（歷史紀錄不受影響）", "重設預設值",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (dr != DialogResult.Yes) return;
 
         _runtime.ProfileManager.ResetToDefaults();
         LoadProfileList();
         LoadGeneralSettings();
+        RefreshPrintersStatusAndList();
         await _runtime.RestartListenerAsync();
         MessageBox.Show(this, "已重設為預設值。", "PrintDrop", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
@@ -1227,6 +1679,16 @@ public sealed class SettingsForm : Form
     }
 
     private sealed record ProfileListItem(string Id, string Display)
+    {
+        public override string ToString() => Display;
+    }
+
+    private sealed record PrinterListItem(string Id, string Display)
+    {
+        public override string ToString() => Display;
+    }
+
+    private sealed record PrinterProfileItem(string? ProfileId, string Display)
     {
         public override string ToString() => Display;
     }

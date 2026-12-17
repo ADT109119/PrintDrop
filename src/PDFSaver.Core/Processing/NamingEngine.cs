@@ -14,7 +14,8 @@ public sealed record NamingContext(
     string DocumentTitle,
     string UserName,
     string ProfileName,
-    int PageCount);
+    int PageCount,
+    string PrinterName = "");
 
 /// <summary>
 /// Expands naming templates, sanitizes Windows filenames, and enforces max path limits.
@@ -62,6 +63,7 @@ public static partial class NamingEngine
             .Replace("{doc}", string.IsNullOrWhiteSpace(ctx.DocumentTitle) ? "Document" : ctx.DocumentTitle, StringComparison.Ordinal)
             .Replace("{user}", string.IsNullOrWhiteSpace(ctx.UserName) ? "User" : ctx.UserName, StringComparison.Ordinal)
             .Replace("{profile}", string.IsNullOrWhiteSpace(ctx.ProfileName) ? "Default" : ctx.ProfileName, StringComparison.Ordinal)
+            .Replace("{printer}", string.IsNullOrWhiteSpace(ctx.PrinterName) ? "PrintDrop" : ctx.PrinterName, StringComparison.Ordinal)
             .Replace("{pages}", ctx.PageCount.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{n}", collisionSuffix, StringComparison.Ordinal);
 
@@ -83,7 +85,7 @@ public static partial class NamingEngine
         return stem + ".pdf";
     }
 
-    public static string RenderPreview(NamingOptions naming, PrintProfile profile, string? sampleDoc = null)
+    public static string RenderPreview(NamingOptions naming, PrintProfile profile, string? sampleDoc = null, string? samplePrinter = null)
     {
         var ctx = new NamingContext(
             DateTimeOffset.Now,
@@ -91,7 +93,8 @@ public static partial class NamingEngine
             string.IsNullOrWhiteSpace(sampleDoc) ? "Sample Document" : sampleDoc,
             Environment.UserName,
             profile.Name,
-            3);
+            3,
+            string.IsNullOrWhiteSpace(samplePrinter) ? "PrintDrop" : samplePrinter);
         return RenderFileName(ctx, naming, profile.Output.Folder);
     }
 

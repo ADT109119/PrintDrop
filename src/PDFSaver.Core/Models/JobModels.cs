@@ -38,6 +38,7 @@ public sealed class JobRecord
     public string ProfileSnapshotJson { get; set; } = "";
     public string ProfileId { get; set; } = "";
     public string ProfileNameDisplay { get; set; } = "";
+    public string PrinterName { get; set; } = "";
     public string DocumentTitle { get; set; } = "";
     public string RequestingUser { get; set; } = "";
     public int PageCount { get; set; }
@@ -62,6 +63,7 @@ public sealed class HistoryEntry
     public string RequestingUser { get; set; } = "";
     public string ProfileId { get; set; } = "";
     public string ProfileNameDisplay { get; set; } = "";
+    public string PrinterName { get; set; } = "";
     public JobStatus Status { get; set; }
     public string? ErrorReason { get; set; }
 }

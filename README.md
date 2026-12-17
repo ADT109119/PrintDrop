@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 9.0" />
   <img src="https://img.shields.io/badge/Protocol-IPP%202.0%20Native-185A9D" alt="IPP 2.0 Native" />
   <img src="https://img.shields.io/badge/Windows%20Protected%20Print-Compatible-0A7E66" alt="WPP Compatible" />
-  <img src="https://img.shields.io/badge/Tests-44%20Passed%20(xUnit)-2EA44F" alt="Tests: 44 Passed" />
+  <img src="https://img.shields.io/badge/Tests-50%20Passed%20(xUnit)-2EA44F" alt="Tests: 50 Passed" />
 </p>
 
 <p align="center">
@@ -47,6 +47,9 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 - **純 IPP 2.0 原生列印抓取（相容 Windows Protected Print Mode）**
   - 使用 Windows 內建 `Microsoft IPP Class Driver` 搭配應用程式內建本機 loopback `TcpListener` HTTP/1.1 + IPP 2.0 伺服器（預設 `127.0.0.1:631`），直接取得向量字型完整、真橫向版面的 `%PDF-1.7` 檔案。
   - **零 Ghostscript、零 AGPL 授權負擔、免 `netsh http add urlacl`、免系統管理員常駐**（主程式全程以一般使用者權限執行，僅在安裝／修復／移除印表機時透過 UAC 提權）。
+- **多台虛擬印表機名稱管理（吃印表機名稱的舊軟體救星）**
+  - 單一 IPP 監聽埠即可同時管理多台 Windows 虛擬印表機（各自擁有獨立 IPP 端點路徑 `/printers/...` 與 UUID），可於「**設定 → 印表機管理**」新增、複製、刪除與批次安裝／修復／移除。
+  - 每台印表機可選擇**綁定專屬 Profile**（獨立紙張、偏移、輸出資料夾與命名模板）或保持「跟隨目前使用中的 Profile」，並支援 `{printer}` 命名 Token 與歷史清單印表機欄位搜尋。
 - **多組可切換 Profile（托盤／主視窗同步切換）**
   - 支援預設紙張（`A4`、`Letter`、`Legal`、`A5`、`A3`、`B5`、`Custom`）、方向、DPI、色彩模式、各自獨立的輸出資料夾、命名模板與保留策略。
 - **Custom 自訂紙張與列印位置偏移（X / Y 校正）**
@@ -96,8 +99,8 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 
 ### 首次安裝步驟
 1. 下載或編譯取得 `PrintDrop.exe`（位於 `publish\win-x64\PrintDrop.exe`），直接雙擊執行（亦可加 `--tray` 參數於背景托盤啟動）。
-2. 在系統托盤圖示點右鍵（或於歷史視窗工具列點擊「**設定**」）開啟「**設定 → 一般與安裝**」。
-3. 確認虛擬印表機名稱（預設 `PrintDrop`）與本機 IPP 監聽埠號（預設 `631`），點擊「**安裝印表機**」。
+2. 在系統托盤圖示點右鍵（或於歷史視窗工具列點擊「**設定**」）開啟「**設定 → 印表機管理**」。
+3. 確認或新增所需的虛擬印表機名稱（預設 `PrintDrop`，可依軟體需求建立多台並綁定專屬 Profile），點擊「**安裝此印表機**」或「**安裝全部未安裝**」。
 4. 同意 UAC 提權後，安裝精靈會自動：
    - 將執行檔自我複製至受保護路徑 `%ProgramFiles%\PrintDrop\PrintDrop.exe`（防止低權限路徑替換劫持）。
    - 啟動暫時 IPP 監聽並透過 WMI `MSFT_Printer.AddByAdaptivePort` 註冊 `Microsoft IPP Class Driver` 虛擬印表機。
@@ -107,7 +110,7 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 ### 支援的命令列參數
 - `PrintDrop.exe`：以一般權限啟動（若已在執行中則透過 NamedPipe 喚醒既有主視窗）
 - `PrintDrop.exe --tray`：啟動並常駐於系統托盤（不主動彈出歷史視窗；HKCU 開機自啟預設使用此旗標）
-- `PrintDrop.exe --install` / `--repair` / `--uninstall`：提權安裝、修復或移除虛擬印表機（亦可帶 `--port`、`--printer`、`--uuid`）
+- `PrintDrop.exe --install` / `--repair` / `--uninstall`：提權安裝、修復或移除虛擬印表機（亦可帶 `--port`、`--printer`、`--uuid`、`--endpoint` 或 `--manifest` 批次安裝）
 
 > **從舊版 `PDF-Saver` 升級說明**：新版 `PrintDrop` 首次於一般環境啟動時，若偵測到 `%APPDATA%\PrintDrop` 尚未建立且舊有 `%APPDATA%\PDFSaver` 存在，會自動複製既有設定檔、Profile 與歷史資料庫至 `%APPDATA%\PrintDrop`。若原本已安裝過名為 `PDF-Saver` 的印表機，可於「設定 → 一般與安裝」維持使用或改名為 `PrintDrop` 後重新點擊「安裝印表機」。
 
@@ -118,8 +121,8 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
 ### 主視窗與系統托盤
 - **系統托盤右鍵選單**：可快速切換作用中 Profile、開啟目前輸出資料夾、重新啟動 IPP 監聽、開啟設定或結束 `PrintDrop`。
 - **可點擊氣球通知**：每當列印成功會彈出檔名與頁數通知，點擊氣球可直接以預設軟體開啟該 PDF；失敗時點擊可帶出歷史視窗。
-- **歷史清單管理**：支援關鍵字搜尋（檔名、來源文件、Profile、路徑）與狀態篩選（`Saved`、`Failed`、`Cancelled`、`Purged`、`PurgedExternal`）；失敗項目支援原夾重試或「**改選資料夾重試...**」；刪除紀錄時可選僅移除紀錄或連同 PDF 移至資源回收筒。
-- **設定與關於分頁**：於「設定」視窗提供 `Profile 設定`、`一般與安裝` 與 `關於` 三個分頁，可從「關於」分頁檢視程式版本、快速開啟本機設定與日誌目錄、查閱快捷鍵速查、開源元件致謝與完整 MIT 授權條款。
+- **歷史清單管理**：支援關鍵字搜尋（檔名、來源文件、印表機、Profile、路徑）與狀態篩選（`Saved`、`Failed`、`Cancelled`、`Purged`、`PurgedExternal`）；失敗項目支援原夾重試或「**改選資料夾重試...**」；刪除紀錄時可選僅移除紀錄或連同 PDF 移至資源回收筒。
+- **設定與關於分頁**：於「設定」視窗提供 `Profile 設定`、`印表機管理`、`一般設定` 與 `關於` 四個分頁，可從「關於」分頁檢視程式版本、快速開啟本機設定與日誌目錄、查閱快捷鍵速查、開源元件致謝與完整 MIT 授權條款。
 
 ### 內建瀏覽器快捷鍵一覽
 
@@ -149,6 +152,7 @@ Windows 內建的 Microsoft Print to PDF 每次列印都會跳出「另存新檔
   - `{doc}`：取自 IPP `job-name`（無標題時為 `Job-<id>`）
   - `{user}`：取自 IPP `requesting-user-name`
   - `{profile}`：Profile 名稱
+  - `{printer}`：接收該列印工作的虛擬印表機名稱
   - `{pages}`：`PdfPig` 實際解析之輸出頁數
   - `{n}`：檔名碰撞後綴占位（碰撞策略設為 `append` 時自動補 `_2`、`_3`…）
 - **安全淨化**：自動替換 Windows 非法字元（`<>:"/\|?*`）、移除結尾空白與句點、避開系統保留裝置名稱（`CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9`），並依 `最大路徑字元` 截斷主檔名以確保不超過上限且完整保留 `.pdf` 與碰撞後綴。

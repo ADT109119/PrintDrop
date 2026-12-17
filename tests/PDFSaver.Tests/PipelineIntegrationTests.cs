@@ -49,11 +49,11 @@ public sealed class PipelineIntegrationTests
         return o.ToArray();
     }
 
-    private static async Task<IppRequest> PostIppAsync(HttpClient http, int port, byte[] payload)
+    private static async Task<IppRequest> PostIppAsync(HttpClient http, int port, byte[] payload, string endpointPath = IppListenerService.PrinterEndpointPath)
     {
         using var content = new ByteArrayContent(payload);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/ipp");
-        using var resp = await http.PostAsync($"http://127.0.0.1:{port}{IppListenerService.PrinterEndpointPath}", content);
+        using var resp = await http.PostAsync($"http://127.0.0.1:{port}{endpointPath}", content);
         resp.EnsureSuccessStatusCode();
         var bytes = await resp.Content.ReadAsByteArrayAsync();
         await using var ms = new MemoryStream(bytes);
@@ -420,6 +420,118 @@ public sealed class PipelineIntegrationTests
         Assert.Equal(4, recovered.PageCount);
         Assert.True(File.Exists(recovered.OutputPath));
         Assert.False(File.Exists(tempPdf));
+    }
+
+    [Fact]
+    public async Task MultiPrinterEndpointsRouteToBoundProfilesAndExpandPrinterToken()
+    {
+        using var scope = new TempTestScope();
+        var invoiceDir = Path.Combine(scope.RootDir, "out_invoices");
+        Directory.CreateDirectory(invoiceDir);
+
+        var invoiceProfile = new PrintProfile
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            Name = "Invoice Letter",
+            IppDefaults = new IppDefaults { PaperPreset = "Letter", ColorMode = "gray" },
+            Output = new OutputOptions { Folder = invoiceDir },
+            Naming = new NamingOptions { Template = "{printer}_{doc}" },
+        };
+        scope.ProfileManager.UpsertProfile(invoiceProfile);
+
+        var primaryPrinter = scope.ProfileManager.GetPrinters().Single();
+        var invoicePrinter = scope.ProfileManager.UpsertPrinter(new VirtualPrinterConfig
+        {
+            Name = "InvoicePrinter",
+            ProfileId = invoiceProfile.Id,
+        });
+
+        var jobs = new List<JobRecord>();
+        var signal = new SemaphoreSlim(0);
+        scope.Pipeline.JobProcessed += r =>
+        {
+            lock (jobs) jobs.Add(r);
+            signal.Release();
+        };
+        scope.Pipeline.Start();
+
+        await using var listener = new IppListenerService(
+            scope.Paths, scope.ProfileManager, scope.HistoryStore, scope.Pipeline.EnqueueAsync, 0);
+        listener.Start();
+
+        using var http = new HttpClient();
+        var primaryUri = $"http://127.0.0.1:{listener.BoundPort}{primaryPrinter.EndpointPath}";
+        var invoiceUri = $"http://127.0.0.1:{listener.BoundPort}{invoicePrinter.EndpointPath}";
+
+        // Verify Get-Printer-Attributes advertises distinct names, UUIDs, and profile media defaults
+        var primaryAttrs = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpGetPrinterAttributes, 1,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "en-us"),
+                IppCodec.Uri("printer-uri", primaryUri),
+            }), primaryPrinter.EndpointPath);
+        Assert.Equal("PrintDrop", primaryAttrs.GetString("printer-name"));
+        Assert.Equal($"urn:uuid:{primaryPrinter.Uuid}", primaryAttrs.GetString("printer-uuid"));
+        Assert.Equal("iso_a4_210x297mm", primaryAttrs.GetString("media-default"));
+
+        var invoiceAttrs = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpGetPrinterAttributes, 2,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "en-us"),
+                IppCodec.Uri("printer-uri", invoiceUri),
+            }), invoicePrinter.EndpointPath);
+        Assert.Equal("InvoicePrinter", invoiceAttrs.GetString("printer-name"));
+        Assert.Equal($"urn:uuid:{invoicePrinter.Uuid}", invoiceAttrs.GetString("printer-uuid"));
+        Assert.Equal("na_letter_8.5x11in", invoiceAttrs.GetString("media-default"));
+
+        // Print to InvoicePrinter -> must use bound Invoice Letter profile, folder, and {printer} token
+        var invResp = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpPrintJob, 3,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "en-us"),
+                IppCodec.Uri("printer-uri", invoiceUri),
+                IppCodec.Name("job-name", "INV-2026-01"),
+                IppCodec.MimeMediaType("document-format", "application/pdf"),
+            },
+            document: TestPdfFactory.CreateValidPdfBytes(1, "Invoice")), invoicePrinter.EndpointPath);
+        Assert.Equal(IppCodec.StatusOk, invResp.OperationId);
+        Assert.True(await signal.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        // Print to primary PrintDrop -> must follow active profile & primary folder
+        var priResp = await PostIppAsync(http, listener.BoundPort, BuildIppRequest(
+            IppCodec.OpPrintJob, 4,
+            new[]
+            {
+                IppCodec.Charset("attributes-charset", "utf-8"),
+                IppCodec.NaturalLanguage("attributes-natural-language", "en-us"),
+                IppCodec.Uri("printer-uri", primaryUri),
+                IppCodec.Name("job-name", "GeneralMemo"),
+                IppCodec.MimeMediaType("document-format", "application/pdf"),
+            },
+            document: TestPdfFactory.CreateValidPdfBytes(1, "Memo")), primaryPrinter.EndpointPath);
+        Assert.Equal(IppCodec.StatusOk, priResp.OperationId);
+        Assert.True(await signal.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        var history = scope.HistoryStore.QueryHistory();
+        Assert.Equal(2, history.Count);
+
+        var invEntry = history.Single(h => h.DocumentTitle == "INV-2026-01");
+        Assert.Equal("InvoicePrinter", invEntry.PrinterName);
+        Assert.Equal("Invoice Letter", invEntry.ProfileNameDisplay);
+        Assert.Equal("InvoicePrinter_INV-2026-01.pdf", invEntry.FileName);
+        Assert.StartsWith(invoiceDir, invEntry.OutputPath);
+        Assert.True(File.Exists(invEntry.OutputPath));
+
+        var priEntry = history.Single(h => h.DocumentTitle == "GeneralMemo");
+        Assert.Equal("PrintDrop", priEntry.PrinterName);
+        Assert.StartsWith(scope.OutputDir, priEntry.OutputPath);
+        Assert.True(File.Exists(priEntry.OutputPath));
     }
 
     private static async Task WriteChunkAsync(Stream s, ReadOnlyMemory<byte> chunk)

@@ -12,12 +12,14 @@ namespace PDFSaver.Core.Ipp;
 /// </summary>
 public sealed class IppListenerService : IAsyncDisposable
 {
-    public const string PrinterEndpointPath = "/printers/PrintDrop";
+    public const string PrinterEndpointPath = VirtualPrinterConfig.DefaultEndpointPath;
 
     private sealed class TrackedIppJob
     {
         public int IppJobId { get; init; }
         public string JobGuid { get; init; } = "";
+        public string PrinterName { get; init; } = "PrintDrop";
+        public string EndpointPath { get; init; } = PrinterEndpointPath;
         public PrintProfile ProfileSnapshot { get; init; } = new();
         public IppJobMetadata Metadata { get; init; } = new(0, "", "", "application/pdf", null, null, null);
         public int State; // 3=pending, 5=processing, 7=canceled, 8=aborted, 9=completed
@@ -173,7 +175,7 @@ public sealed class IppListenerService : IAsyncDisposable
                     await using var bodyStream = Http11Framing.CreateBodyStream(reader, header, maxBodyBytes);
                     var ippReq = await IppCodec.ReadRequestHeaderAsync(bodyStream, totalCts.Token);
 
-                    var (respBytes, forceClose) = await DispatchIppAsync(ippReq, bodyStream, settings, totalCts.Token);
+                    var (respBytes, forceClose) = await DispatchIppAsync(header.Path, ippReq, bodyStream, settings, totalCts.Token);
                     closeAfterResponse |= forceClose;
 
                     await Http11Framing.WriteResponseAsync(
@@ -215,25 +217,28 @@ public sealed class IppListenerService : IAsyncDisposable
     }
 
     private async Task<(byte[] Response, bool ForceClose)> DispatchIppAsync(
+        string requestPath,
         IppRequest req,
         Stream bodyStream,
         AppSettings settings,
         CancellationToken ct)
     {
+        var printer = _profiles.ResolvePrinterByEndpoint(requestPath, req.GetString("printer-uri"));
+
         switch (req.OperationId)
         {
             case IppCodec.OpGetPrinterAttributes:
             {
-                var snapshot = _profiles.GetActiveProfileSnapshot();
+                var snapshot = _profiles.ResolveProfileSnapshotForPrinter(printer);
                 int uptime = Math.Max(1, (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - _startUnix));
                 int queued = _trackedJobs.Values.Count(j => Volatile.Read(ref j.State) is 3 or 5);
                 var attrs = IppCodec.BuildPrinterAttributes(
                     BoundPort,
-                    PrinterEndpointPath,
-                    settings.PrinterName,
+                    printer.EndpointPath,
+                    printer.Name,
                     req.GetString("printer-uri"),
                     snapshot,
-                    settings.PrinterUuid,
+                    printer.Uuid,
                     queued,
                     uptime);
 
@@ -258,9 +263,9 @@ public sealed class IppListenerService : IAsyncDisposable
 
             case IppCodec.OpCreateJob:
             {
-                var tracked = CreateTrackedJob(req);
+                var tracked = CreateTrackedJob(req, printer);
                 var jobAttrs = IppCodec.BuildJobAttributes(
-                    BoundPort, PrinterEndpointPath, tracked.IppJobId, 3, tracked.Metadata.DocumentName);
+                    BoundPort, tracked.EndpointPath, tracked.IppJobId, 3, tracked.Metadata.DocumentName);
                 return (IppCodec.BuildResponse(req.VersionMajor, req.VersionMinor, req.RequestId,
                     IppCodec.StatusOk, extraGroupTag: IppCodec.GroupJob, extraGroupAttrs: jobAttrs), false);
             }
@@ -271,13 +276,13 @@ public sealed class IppListenerService : IAsyncDisposable
                 TrackedIppJob tracked;
                 if (req.OperationId == IppCodec.OpPrintJob)
                 {
-                    tracked = CreateTrackedJob(req);
+                    tracked = CreateTrackedJob(req, printer);
                 }
                 else
                 {
                     int reqJobId = req.GetInt("job-id") ?? 0;
                     if (!_trackedJobs.TryGetValue(reqJobId, out var existing))
-                        tracked = CreateTrackedJob(req);
+                        tracked = CreateTrackedJob(req, printer);
                     else
                         tracked = existing;
                 }
@@ -292,7 +297,8 @@ public sealed class IppListenerService : IAsyncDisposable
                     ? Volatile.Read(ref tracked.State)
                     : 9;
                 string name = tracked?.Metadata.DocumentName ?? $"job-{id}";
-                var jobAttrs = IppCodec.BuildJobAttributes(BoundPort, PrinterEndpointPath, id, state, name);
+                string ep = tracked?.EndpointPath ?? printer.EndpointPath;
+                var jobAttrs = IppCodec.BuildJobAttributes(BoundPort, ep, id, state, name);
                 return (IppCodec.BuildResponse(req.VersionMajor, req.VersionMinor, req.RequestId,
                     IppCodec.StatusOk, extraGroupTag: IppCodec.GroupJob, extraGroupAttrs: jobAttrs), false);
             }
@@ -314,11 +320,11 @@ public sealed class IppListenerService : IAsyncDisposable
         }
     }
 
-    private TrackedIppJob CreateTrackedJob(IppRequest req)
+    private TrackedIppJob CreateTrackedJob(IppRequest req, VirtualPrinterConfig printer)
     {
         int ippJobId = Interlocked.Increment(ref _nextIppJobId);
         string jobGuid = Guid.NewGuid().ToString("N");
-        var snapshot = _profiles.GetActiveProfileSnapshot();
+        var snapshot = _profiles.ResolveProfileSnapshotForPrinter(printer);
         var docName = req.GetString("job-name");
         if (string.IsNullOrWhiteSpace(docName))
             docName = $"Job-{jobGuid[..8]}";
@@ -339,6 +345,8 @@ public sealed class IppListenerService : IAsyncDisposable
         {
             IppJobId = ippJobId,
             JobGuid = jobGuid,
+            PrinterName = printer.Name,
+            EndpointPath = printer.EndpointPath,
             ProfileSnapshot = snapshot,
             Metadata = metadata,
             State = 3,
@@ -410,7 +418,7 @@ public sealed class IppListenerService : IAsyncDisposable
                 Volatile.Write(ref tracked.State, 9);
                 LogMessage?.Invoke($"Job {tracked.JobGuid} cancelled: 0-byte document stream.");
                 var cancelAttrs = IppCodec.BuildJobAttributes(
-                    BoundPort, PrinterEndpointPath, tracked.IppJobId, 9, tracked.Metadata.DocumentName);
+                    BoundPort, tracked.EndpointPath, tracked.IppJobId, 9, tracked.Metadata.DocumentName);
                 return (IppCodec.BuildResponse(req.VersionMajor, req.VersionMinor, req.RequestId,
                     IppCodec.StatusOk, extraGroupTag: IppCodec.GroupJob, extraGroupAttrs: cancelAttrs), false);
             }
@@ -437,6 +445,7 @@ public sealed class IppListenerService : IAsyncDisposable
                 ProfileSnapshotJson = snapshotJson,
                 ProfileId = tracked.ProfileSnapshot.Id,
                 ProfileNameDisplay = tracked.ProfileSnapshot.Name,
+                PrinterName = tracked.PrinterName,
                 DocumentTitle = tracked.Metadata.DocumentName,
                 RequestingUser = tracked.Metadata.RequestingUser,
                 PageCount = 0,
@@ -448,7 +457,7 @@ public sealed class IppListenerService : IAsyncDisposable
             await _enqueueJobAsync(tracked.JobGuid);
 
             var okAttrs = IppCodec.BuildJobAttributes(
-                BoundPort, PrinterEndpointPath, tracked.IppJobId, 9, tracked.Metadata.DocumentName);
+                BoundPort, tracked.EndpointPath, tracked.IppJobId, 9, tracked.Metadata.DocumentName);
             return (IppCodec.BuildResponse(req.VersionMajor, req.VersionMinor, req.RequestId,
                 IppCodec.StatusOk, extraGroupTag: IppCodec.GroupJob, extraGroupAttrs: okAttrs), false);
         }
@@ -501,6 +510,7 @@ public sealed class IppListenerService : IAsyncDisposable
             ProfileSnapshotJson = snapshotJson,
             ProfileId = tracked.ProfileSnapshot.Id,
             ProfileNameDisplay = tracked.ProfileSnapshot.Name,
+            PrinterName = tracked.PrinterName,
             DocumentTitle = tracked.Metadata.DocumentName,
             RequestingUser = tracked.Metadata.RequestingUser,
             PageCount = 0,
@@ -521,6 +531,7 @@ public sealed class IppListenerService : IAsyncDisposable
             RequestingUser = tracked.Metadata.RequestingUser,
             ProfileId = tracked.ProfileSnapshot.Id,
             ProfileNameDisplay = tracked.ProfileSnapshot.Name,
+            PrinterName = tracked.PrinterName,
             Status = JobStatus.Failed,
             ErrorReason = job.ErrorReason,
         });

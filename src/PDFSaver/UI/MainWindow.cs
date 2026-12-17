@@ -82,7 +82,7 @@ public sealed class MainWindow : Form
             Padding = new Padding(8, 6, 8, 6)
         };
         var lblSearch = new Label { Text = "搜尋：", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
-        _searchBox = new TextBox { PlaceholderText = "檔名、來源文件、Profile、路徑...", Width = 300, Margin = new Padding(0, 3, 16, 3) };
+        _searchBox = new TextBox { PlaceholderText = "檔名、來源文件、印表機、Profile、路徑...", Width = 300, Margin = new Padding(0, 3, 16, 3) };
         var lblStatus = new Label { Text = "狀態：", AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
         _statusFilter = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 160, Margin = new Padding(0, 3, 0, 3) };
         _statusFilter.Items.AddRange(new object[] { "全部", "Saved", "Failed", "Cancelled", "Purged", "PurgedExternal" });
@@ -111,6 +111,7 @@ public sealed class MainWindow : Form
         _listView.Columns.Add("大小", 85, HorizontalAlignment.Right);
         _listView.Columns.Add("頁數", 55, HorizontalAlignment.Right);
         _listView.Columns.Add("來源文件", 160);
+        _listView.Columns.Add("印表機", 120);
         _listView.Columns.Add("Profile", 130);
         _listView.Columns.Add("狀態 / 備註", 150);
 
@@ -196,6 +197,7 @@ public sealed class MainWindow : Form
                 item.SubItems.Add(FormatSize(row.FileSizeBytes));
                 item.SubItems.Add(row.PageCount > 0 ? row.PageCount.ToString(CultureInfo.InvariantCulture) : "-");
                 item.SubItems.Add(row.DocumentTitle);
+                item.SubItems.Add(string.IsNullOrWhiteSpace(row.PrinterName) ? "-" : row.PrinterName);
                 item.SubItems.Add(row.ProfileNameDisplay);
                 string statusText = string.IsNullOrWhiteSpace(row.ErrorReason)
                     ? row.Status.ToString()

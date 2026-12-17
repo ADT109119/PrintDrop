@@ -207,7 +207,7 @@ public sealed class UiLayoutAndLifecycleTests
                 form.Show();
 
                 var tabControl = EnumerateAllControls(form).OfType<TabControl>().Single();
-                Assert.Equal(3, tabControl.TabPages.Count);
+                Assert.Equal(4, tabControl.TabPages.Count);
 
                 var aboutTab = tabControl.TabPages.Cast<TabPage>().Single(t => t.Text == "關於");
                 tabControl.SelectedTab = aboutTab;
@@ -219,7 +219,7 @@ public sealed class UiLayoutAndLifecycleTests
 
                 var allLabelTexts = string.Join("\n", EnumerateAllControls(aboutTab).OfType<Label>().Select(l => l.Text));
                 Assert.Contains("PrintDrop", allLabelTexts);
-                Assert.Contains("v1.0.0", allLabelTexts);
+                Assert.Contains("v1.1.0", allLabelTexts);
                 Assert.Contains("Pure IPP 2.0", allLabelTexts);
                 Assert.Contains("空白鍵", allLabelTexts);
                 Assert.Contains("PdfPig", allLabelTexts);
@@ -266,5 +266,71 @@ public sealed class UiLayoutAndLifecycleTests
         Assert.Equal(0, bmp.GetPixel(0, 0).A);
         var blueEdge = bmp.GetPixel(5, bmp.Height / 2);
         Assert.True(blueEdge.B > blueEdge.R + 40, $"Expected blue squircle edge pixel, got {blueEdge}");
+    }
+
+    [Fact]
+    public void PrintersTabAndMainWindowDisplayMultiplePrintersWithoutOverlap()
+    {
+        using var scope = new TempTestScope();
+        RunOnStaThread(() =>
+        {
+            var runtime = new AppRuntime(scope.Paths);
+            try
+            {
+                var labelProfile = PrintProfile.CreateDefault(scope.OutputDir);
+                labelProfile.Name = "標籤專用";
+                runtime.ProfileManager.UpsertProfile(labelProfile);
+
+                var secondPrinter = runtime.ProfileManager.UpsertPrinter(new VirtualPrinterConfig
+                {
+                    Name = "EPSON LQ-310",
+                    ProfileId = labelProfile.Id,
+                });
+
+                using var settings = new SettingsForm(runtime);
+                settings.Show();
+
+                var tabControl = EnumerateAllControls(settings).OfType<TabControl>().Single();
+                var printersTab = tabControl.TabPages.Cast<TabPage>().Single(t => t.Text == "印表機管理");
+                tabControl.SelectedTab = printersTab;
+                printersTab.PerformLayout();
+                Application.DoEvents();
+
+                var listBox = EnumerateAllControls(printersTab).OfType<ListBox>().Single();
+                Assert.Equal(2, listBox.Items.Count);
+                Assert.Contains("EPSON LQ-310", listBox.Items[1].ToString());
+
+                listBox.SelectedIndex = 1;
+                Application.DoEvents();
+
+                var textBoxes = EnumerateAllControls(printersTab).OfType<TextBox>().ToList();
+                Assert.Contains(textBoxes, tb => tb.Text == "EPSON LQ-310");
+                Assert.Contains(textBoxes, tb => tb.Text.EndsWith(secondPrinter.EndpointPath, StringComparison.Ordinal));
+
+                var profileCombo = EnumerateAllControls(printersTab).OfType<ComboBox>().Single();
+                Assert.Equal("標籤專用", profileCombo.SelectedItem?.ToString());
+
+                foreach (var grp in EnumerateAllControls(printersTab).OfType<GroupBox>())
+                {
+                    foreach (Control child in grp.Controls)
+                    {
+                        Assert.True(child.Top >= grp.DisplayRectangle.Top,
+                            $"GroupBox '{grp.Text}' child overlaps caption: Top={child.Top}, DisplayTop={grp.DisplayRectangle.Top}");
+                    }
+                }
+                settings.Close();
+
+                // Verify MainWindow displays the Printer column
+                using var main = new MainWindow(runtime, () => { });
+                var lv = EnumerateAllControls(main).OfType<ListView>().Single();
+                Assert.Contains(lv.Columns.Cast<ColumnHeader>(), c => c.Text == "印表機");
+                main.PrepareForExit();
+                main.Close();
+            }
+            finally
+            {
+                runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        });
     }
 }

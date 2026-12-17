@@ -70,4 +70,21 @@ public sealed class NamingEngineTests
 
         Assert.EndsWith("_001_Budget_2026.pdf", preview, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ExpandsPrinterTokenWithSanitizationAndFallback()
+    {
+        var naming = new NamingOptions { Template = "{printer}_{doc}", Sanitize = "strict" };
+
+        var ctx = new NamingContext(FixedTime, 1, "Receipt", "alice", "Default", 1, "HP/Office:Jet");
+        Assert.Equal("HP_Office_Jet_Receipt.pdf", NamingEngine.RenderFileName(ctx, naming, @"D:\Out"));
+
+        var emptyPrinterCtx = new NamingContext(FixedTime, 1, "Receipt", "alice", "Default", 1, "");
+        Assert.Equal("PrintDrop_Receipt.pdf", NamingEngine.RenderFileName(emptyPrinterCtx, naming, @"D:\Out"));
+
+        var profile = PrintProfile.CreateDefault(@"D:\Out");
+        profile.Naming.Template = "{printer}_{doc}";
+        var preview = NamingEngine.RenderPreview(profile.Naming, profile, "Inv01", "EPSON LQ-310");
+        Assert.Equal("EPSON LQ-310_Inv01.pdf", preview);
+    }
 }

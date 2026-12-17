@@ -61,14 +61,36 @@ public sealed class PrinterService
     {
         var scope = ConnectScope(@"\\localhost\root\StandardCimv2");
         using var cls = new ManagementClass(scope, new ManagementPath("MSFT_Printer"), null);
-        using var inParams = cls.GetMethodParameters("AddByAdaptivePort");
+        using var inParams = cls.GetMethodParameters("AddByAdaptivePort")
+            ?? throw new InvalidOperationException("無法取得 WMI MSFT_Printer.AddByAdaptivePort 方法參數（目前系統可能不支援 IPP Adaptive Port）。");
         inParams["Name"] = printerName;
         inParams["IppUrl"] = ippUrl;
 
         using var outParams = cls.InvokeMethod("AddByAdaptivePort", inParams, null);
-        var rv = Convert.ToInt32(outParams["ReturnValue"], CultureInfo.InvariantCulture);
+        ValidateWmiReturnValue(TryGetPropertyValue(outParams, "ReturnValue"), "MSFT_Printer.AddByAdaptivePort");
+    }
+
+    internal static object? TryGetPropertyValue(ManagementBaseObject? obj, string propertyName)
+    {
+        if (obj == null)
+            return null;
+
+        foreach (PropertyData prop in obj.Properties)
+        {
+            if (string.Equals(prop.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+                return prop.Value;
+        }
+        return null;
+    }
+
+    internal static void ValidateWmiReturnValue(object? rawReturnValue, string methodName)
+    {
+        if (rawReturnValue == null)
+            return;
+
+        var rv = Convert.ToInt32(rawReturnValue, CultureInfo.InvariantCulture);
         if (rv != 0)
-            throw new InvalidOperationException($"MSFT_Printer.AddByAdaptivePort failed with ReturnValue={rv}.");
+            throw new InvalidOperationException($"{methodName} failed with ReturnValue={rv}.");
     }
 
     public bool RemovePrinter(string printerName)
@@ -108,6 +130,38 @@ public sealed class PrinterService
         {
             return new PrinterInfo(false, printerName, null, null, 0, false);
         }
+    }
+
+    public Dictionary<string, PrinterInfo> GetAllInstalledPrinters()
+    {
+        var result = new Dictionary<string, PrinterInfo>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var scope = ConnectScope(@"\\localhost\root\cimv2");
+            using var searcher = new ManagementObjectSearcher(
+                scope,
+                new ObjectQuery("SELECT Name, DriverName, PortName, PrinterStatus, WorkOffline FROM Win32_Printer"));
+            foreach (ManagementObject mo in searcher.Get())
+            {
+                using (mo)
+                {
+                    var name = mo["Name"]?.ToString();
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    result[name] = new PrinterInfo(
+                        Exists: true,
+                        Name: name,
+                        DriverName: mo["DriverName"]?.ToString(),
+                        PortName: mo["PortName"]?.ToString(),
+                        PrinterStatus: mo["PrinterStatus"] != null ? Convert.ToInt32(mo["PrinterStatus"], CultureInfo.InvariantCulture) : 0,
+                        WorkOffline: mo["WorkOffline"] is bool wo && wo);
+                }
+            }
+        }
+        catch (ManagementException)
+        {
+            // Return whatever was collected
+        }
+        return result;
     }
 
     public List<QueuedPrintJob> GetQueuedJobs(string printerName)
