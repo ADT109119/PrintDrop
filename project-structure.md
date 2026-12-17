@@ -10,6 +10,10 @@
 - `README.md`：PrintDrop 完整使用說明書（含 Banner／ICON／Badges、功能亮點、4 張實機截圖、快速安裝、快捷鍵對照、命名 Token、安全揭露與建置發佈指令）。
 - `project-structure.md`：整體專案檔案架構與功能說明文件（本檔）。
 
+## CI/CD 與自動化發佈（`.github/`）
+
+- `.github/workflows/release.yml`：GitHub Actions 自動發佈工作流程，於推送 `v*` Tag（如 `v1.1.0`）後在 `windows-latest` 自動執行 `Release` 測試套件，建置並壓縮 **Standard 獨立單檔版** 與 **ReadyToRun AOT 預先編譯單檔版**（`.exe` 與含 `README.md`／`LICENSE` 之 `.zip`）及 `SHA256SUMS.txt`，並自動建立對應 GitHub Release。
+
 ## 設計與計畫文件（`docs/`）
 
 - `docs/images/icon.png`：README 使用之 `PrintDrop` 應用程式方形圖示（`512×512`）。

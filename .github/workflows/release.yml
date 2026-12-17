@@ -1,0 +1,172 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Test & Publish (win-x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Resolve release version from tag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}".Trim()
+          $cleanVer = $tag -replace '^[vV]', ''
+          if ([string]::IsNullOrWhiteSpace($cleanVer)) {
+            throw "Invalid tag name: '$tag'"
+          }
+
+          $asmVer = '1.0.0.0'
+          if ($cleanVer -match '^(\d+)\.(\d+)\.(\d+)') {
+            $asmVer = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+          }
+          $isPrerelease = if ($cleanVer.Contains('-')) { 'true' } else { 'false' }
+
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VERSION=$cleanVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ASSEMBLY_VERSION=$asmVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "IS_PRERELEASE=$isPrerelease" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "Tag: $tag | Version: $cleanVer | AssemblyVersion: $asmVer | Prerelease: $isPrerelease"
+
+      - name: Restore dependencies
+        run: dotnet restore PDFSaver.sln
+
+      - name: Run automated tests (Release)
+        run: dotnet test PDFSaver.sln -c Release --no-restore --verbosity normal
+
+      - name: Publish Standard single-file executable (win-x64)
+        run: >
+          dotnet publish src/PDFSaver/PDFSaver.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishReadyToRun=false
+          -p:Version=${{ env.RELEASE_VERSION }}
+          -p:AssemblyVersion=${{ env.ASSEMBLY_VERSION }}
+          -p:FileVersion=${{ env.ASSEMBLY_VERSION }}
+          -o dist/standard
+          --disable-parallel
+
+      - name: Publish ReadyToRun AOT single-file executable (win-x64)
+        run: >
+          dotnet publish src/PDFSaver/PDFSaver.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishReadyToRun=true
+          -p:Version=${{ env.RELEASE_VERSION }}
+          -p:AssemblyVersion=${{ env.ASSEMBLY_VERSION }}
+          -p:FileVersion=${{ env.ASSEMBLY_VERSION }}
+          -o dist/r2r-aot
+          --disable-parallel
+
+      - name: Package executables, ZIP archives, and SHA-256 checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $assetsDir = "release-assets"
+          New-Item -ItemType Directory -Path $assetsDir -Force | Out-Null
+
+          $variants = @(
+            @{ Key = 'standard'; OutputDir = 'dist/standard' },
+            @{ Key = 'r2r-aot';  OutputDir = 'dist/r2r-aot'  }
+          )
+
+          foreach ($v in $variants) {
+            $exeSrc = Join-Path $v.OutputDir "PrintDrop.exe"
+            if (-not (Test-Path $exeSrc)) {
+              throw "Published executable not found: $exeSrc"
+            }
+
+            $baseName = "PrintDrop-$tag-win-x64-$($v.Key)"
+            Copy-Item $exeSrc -Destination (Join-Path $assetsDir "$baseName.exe") -Force
+
+            $stageDir = Join-Path "stage" $v.Key
+            New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+            Copy-Item $exeSrc -Destination (Join-Path $stageDir "PrintDrop.exe") -Force
+            if (Test-Path "README.md") { Copy-Item "README.md" -Destination $stageDir -Force }
+            if (Test-Path "LICENSE")   { Copy-Item "LICENSE"   -Destination $stageDir -Force }
+
+            Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath (Join-Path $assetsDir "$baseName.zip") -CompressionLevel Optimal -Force
+          }
+
+          $hashLines = Get-ChildItem $assetsDir -File |
+            Where-Object { $_.Extension -in '.exe', '.zip' } |
+            Sort-Object Name |
+            ForEach-Object {
+              $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$h  $($_.Name)"
+            }
+          $hashLines | Out-File -FilePath (Join-Path $assetsDir "SHA256SUMS.txt") -Encoding utf8
+
+          Get-ChildItem $assetsDir | Select-Object Name, Length | Format-Table -AutoSize
+          Get-Content (Join-Path $assetsDir "SHA256SUMS.txt")
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $assets = Get-ChildItem "release-assets" -File | Sort-Object Name | ForEach-Object { $_.FullName }
+
+          $notesHeader = @(
+            '### 下載版本說明（Windows x64 獨立單檔，免安裝 .NET Runtime）',
+            '- **Standard 版（`*-standard.exe` / `*-standard.zip`）**：標準 .NET 9 自包含單一執行檔（體積較小）。',
+            '- **ReadyToRun AOT 版（`*-r2r-aot.exe` / `*-r2r-aot.zip`）**：啟用 `PublishReadyToRun=true` 預先編譯為原生機器碼之單一執行檔，首次啟動與介面載入更快（註：.NET 9 WinForms 與 WMI `System.Management` 無法相容 `PublishAot` 原生修剪，故 AOT 版採用官方支援的 ReadyToRun 預編譯方案）。',
+            '- 完整檔案雜湊請參閱 `SHA256SUMS.txt`。'
+          ) -join "`n"
+
+          $exists = $false
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          try {
+            & gh release view $tag --repo "${{ github.repository }}" 1>$null 2>$null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } finally {
+            $ErrorActionPreference = $prevEap
+          }
+
+          if ($exists) {
+            gh release upload $tag @assets --repo ${{ github.repository }} --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
+          } else {
+            $argsList = @(
+              "release", "create", $tag,
+              "--repo", "${{ github.repository }}",
+              "--title", "PrintDrop $tag",
+              "--notes", $notesHeader,
+              "--generate-notes",
+              "--verify-tag"
+            )
+            if ($env:IS_PRERELEASE -eq 'true') {
+              $argsList += "--prerelease"
+            }
+            $argsList += $assets
+
+            & gh @argsList
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
+          }

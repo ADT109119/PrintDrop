@@ -216,10 +216,21 @@ dotnet build PDFSaver.sln -c Debug --disable-parallel
 dotnet test PDFSaver.sln --no-build -c Debug --verbosity normal
 
 # 3. 發佈單一檔案獨立執行檔（win-x64）
-dotnet publish src/PDFSaver/PDFSaver.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64 --disable-parallel
+#   - Standard 標準獨立單檔版：
+dotnet publish src/PDFSaver/PDFSaver.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=false -o publish/win-x64 --disable-parallel
+
+#   - ReadyToRun AOT 預先編譯單檔版（啟動更快，官方支援 WinForms 預先編譯）：
+dotnet publish src/PDFSaver/PDFSaver.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishReadyToRun=true -o publish/win-x64-r2r-aot --disable-parallel
 ```
 
-發佈完成後將輸出單一可攜式執行檔 `publish/win-x64/PrintDrop.exe`。
+發佈完成後將輸出單一可攜式執行檔 `PrintDrop.exe`。
+
+### Tag 自動發佈（GitHub Actions）
+
+專案已內建 [release.yml](.github/workflows/release.yml)，只要推送以 `v` 開頭的 Git Tag（例如 `git tag v1.1.0 && git push origin v1.1.0`），GitHub Actions 即會自動在 `windows-latest` 執行 `Release` 測試，同步產出並上傳至 GitHub Release：
+- `PrintDrop-<tag>-win-x64-standard.exe` / `.zip`（標準獨立單檔版）
+- `PrintDrop-<tag>-win-x64-r2r-aot.exe` / `.zip`（ReadyToRun AOT 預先編譯單檔版）
+- `SHA256SUMS.txt`（各執行檔與壓縮包雜湊校驗碼）
 
 ---
 
