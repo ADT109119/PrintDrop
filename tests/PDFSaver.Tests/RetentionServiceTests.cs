@@ -124,4 +124,55 @@ public sealed class RetentionServiceTests
         Assert.Equal(2, deleted);
         Assert.Equal(2, Directory.GetFiles(scope.Paths.FailedDir, "*.pdf").Length);
     }
+
+    [Fact]
+    public void KeepPhysicalFilesUpdatesHistoryWithoutDeletingPhysicalFiles()
+    {
+        var deleter = new RecordingDeleter();
+        using var scope = new TempTestScope(deleter);
+
+        var profile = scope.ProfileManager.GetActiveProfileSnapshot();
+        profile.Retention = new RetentionOptions
+        {
+            Enabled = true,
+            MaxFiles = 1,
+            MaxAgeDays = 10,
+            Mode = "delete",
+            KeepPhysicalFiles = true,
+        };
+        scope.ProfileManager.UpsertProfile(profile);
+
+        var now = new DateTimeOffset(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
+        for (int i = 0; i < 3; i++)
+        {
+            var path = Path.Combine(scope.OutputDir, $"kept_{i}.pdf");
+            File.WriteAllBytes(path, TestPdfFactory.CreateValidPdfBytes());
+            scope.HistoryStore.UpsertHistory(new HistoryEntry
+            {
+                Id = $"kept_{i}",
+                JobId = $"kept_{i}",
+                CreatedUtc = now.AddDays(-i * 15), // 0, -15, -30 days
+                FileName = Path.GetFileName(path),
+                OutputPath = path,
+                FileSizeBytes = 100,
+                PageCount = 1,
+                DocumentTitle = $"KeptDoc{i}",
+                RequestingUser = "u",
+                ProfileId = profile.Id,
+                ProfileNameDisplay = profile.Name,
+                Status = JobStatus.Saved,
+            });
+        }
+
+        int purged = scope.RetentionService.ApplyForProfile(profile, now);
+
+        Assert.Equal(2, purged);
+        Assert.Empty(deleter.Calls);
+        for (int i = 0; i < 3; i++)
+            Assert.True(File.Exists(Path.Combine(scope.OutputDir, $"kept_{i}.pdf")));
+
+        var purgedRows = scope.HistoryStore.QueryHistory(statusFilter: JobStatus.Purged);
+        Assert.Equal(2, purgedRows.Count);
+        Assert.All(purgedRows, r => Assert.Equal("Purged from history (file kept)", r.ErrorReason));
+    }
 }

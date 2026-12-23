@@ -161,10 +161,13 @@ public sealed class RetentionService
 
             try
             {
-                if (!string.IsNullOrWhiteSpace(entry.OutputPath) && File.Exists(entry.OutputPath))
+                if (!policy.KeepPhysicalFiles && !string.IsNullOrWhiteSpace(entry.OutputPath) && File.Exists(entry.OutputPath))
                     _deleter.Delete(entry.OutputPath, useRecycle);
 
-                _history.UpdateHistoryStatus(entry.Id, JobStatus.Purged, "Purged by retention policy");
+                string reason = policy.KeepPhysicalFiles
+                    ? "Purged from history (file kept)"
+                    : "Purged by retention policy";
+                _history.UpdateHistoryStatus(entry.Id, JobStatus.Purged, reason);
                 purged++;
             }
             catch

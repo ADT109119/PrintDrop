@@ -145,6 +145,7 @@ public sealed class RetentionOptions
     public int MaxFiles { get; set; } = 200;
     public int MaxAgeDays { get; set; } = 30;
     public string Mode { get; set; } = "recycle";
+    public bool KeepPhysicalFiles { get; set; } = false;
 
     public RetentionOptions Clone() => new()
     {
@@ -152,6 +153,7 @@ public sealed class RetentionOptions
         MaxFiles = MaxFiles,
         MaxAgeDays = MaxAgeDays,
         Mode = Mode,
+        KeepPhysicalFiles = KeepPhysicalFiles,
     };
 }
 

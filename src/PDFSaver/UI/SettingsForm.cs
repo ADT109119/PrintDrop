@@ -36,6 +36,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _numRetFiles = new();
     private readonly NumericUpDown _numRetDays = new();
     private readonly ComboBox _cboRetMode = new();
+    private readonly CheckBox _chkRetKeepFiles = new();
 
     private readonly ListBox _printerList = new();
     private readonly TextBox _txtManagedPrinterName = new();
@@ -53,6 +54,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _numFallbackFiles = new();
     private readonly NumericUpDown _numFallbackDays = new();
     private readonly ComboBox _cboFallbackMode = new();
+    private readonly CheckBox _chkFallbackKeepFiles = new();
     private Image? _aboutLogo;
     private Font? _aboutTitleFont;
 
@@ -344,6 +346,16 @@ public sealed class SettingsForm : Form
         _cboRetMode.Items.AddRange(new object[] { "recycle", "delete" });
         _cboRetMode.SelectedIndexChanged += (_, _) => ConfirmPermanentDeleteIfSelected(_cboRetMode);
         AddRow("清理方式：", _cboRetMode);
+
+        _chkRetKeepFiles.Text = "永不自動刪除實體檔案（僅修剪歷史紀錄狀態，保留硬碟上的 PDF）";
+        _chkRetKeepFiles.AutoSize = true;
+        _chkRetKeepFiles.MaximumSize = new Size(420, 0);
+        _chkRetKeepFiles.Margin = new Padding(0, 6, 0, 6);
+        _chkRetKeepFiles.CheckedChanged += (_, _) => _cboRetMode.Enabled = !_chkRetKeepFiles.Checked;
+        table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        table.Controls.Add(_chkRetKeepFiles, 1, r);
+        table.SetColumnSpan(_chkRetKeepFiles, 2);
+        r++;
 
         var btnSaveProfile = CreateButton("儲存此 Profile", 160, 34);
         btnSaveProfile.Margin = new Padding(0, 12, 0, 6);
@@ -659,6 +671,14 @@ public sealed class SettingsForm : Form
         fbPanel.Controls.Add(new Label { Text = "方式:", AutoSize = true, Margin = new Padding(10, 7, 4, 0) });
         fbPanel.Controls.Add(_cboFallbackMode);
         AddRow("全域回退規則：", fbPanel);
+
+        _chkFallbackKeepFiles.Text = "全域回退時永不自動刪除實體檔案（保留硬碟上的 PDF）";
+        _chkFallbackKeepFiles.AutoSize = true;
+        _chkFallbackKeepFiles.MaximumSize = new Size(620, 0);
+        _chkFallbackKeepFiles.Margin = new Padding(0, 4, 0, 6);
+        _chkFallbackKeepFiles.CheckedChanged += (_, _) => _cboFallbackMode.Enabled = !_chkFallbackKeepFiles.Checked;
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        panel.Controls.Add(_chkFallbackKeepFiles, 1, r++);
 
         var btnSaveGeneral = CreateButton("儲存一般設定", 150, 34);
         btnSaveGeneral.Margin = new Padding(0, 8, 0, 14);
@@ -1044,6 +1064,8 @@ public sealed class SettingsForm : Form
         _suppressRetModeConfirm = true;
         _cboRetMode.SelectedItem = _cboRetMode.Items.Contains(p.Retention.Mode) ? p.Retention.Mode : "recycle";
         _suppressRetModeConfirm = false;
+        _chkRetKeepFiles.Checked = p.Retention.KeepPhysicalFiles;
+        _cboRetMode.Enabled = !p.Retention.KeepPhysicalFiles;
 
         UpdateNamingPreview();
     }
@@ -1131,6 +1153,7 @@ public sealed class SettingsForm : Form
         existing.Retention.MaxFiles = (int)_numRetFiles.Value;
         existing.Retention.MaxAgeDays = (int)_numRetDays.Value;
         existing.Retention.Mode = _cboRetMode.SelectedItem?.ToString() ?? "recycle";
+        existing.Retention.KeepPhysicalFiles = _chkRetKeepFiles.Checked;
 
         _runtime.ProfileManager.UpsertProfile(existing);
         LoadProfileList(existing.Id);
@@ -1544,6 +1567,8 @@ public sealed class SettingsForm : Form
         _suppressRetModeConfirm = true;
         _cboFallbackMode.SelectedItem = _cboFallbackMode.Items.Contains(s.FallbackRetention.Mode) ? s.FallbackRetention.Mode : "recycle";
         _suppressRetModeConfirm = false;
+        _chkFallbackKeepFiles.Checked = s.FallbackRetention.KeepPhysicalFiles;
+        _cboFallbackMode.Enabled = !s.FallbackRetention.KeepPhysicalFiles;
     }
 
     private async Task SaveGeneralSettingsAsync()
@@ -1565,6 +1590,7 @@ public sealed class SettingsForm : Form
                 MaxFiles = (int)_numFallbackFiles.Value,
                 MaxAgeDays = (int)_numFallbackDays.Value,
                 Mode = _cboFallbackMode.SelectedItem?.ToString() ?? "recycle",
+                KeepPhysicalFiles = _chkFallbackKeepFiles.Checked,
             };
         });
 

@@ -127,6 +127,24 @@ public sealed class UiLayoutAndLifecycleTests
                 Assert.True(customWidthBox.Enabled);
                 Assert.True(offsetXBox.Enabled);
 
+                // Verify KeepPhysicalFiles checkbox defaults to unchecked and disables cleanup mode when checked
+                var keepFilesCheckBox = EnumerateAllControls(tabControl.TabPages[0])
+                    .OfType<CheckBox>()
+                    .Single(c => c.Text.Contains("永不自動刪除實體檔案"));
+                var retModeCombo = EnumerateAllControls(tabControl.TabPages[0])
+                    .OfType<ComboBox>()
+                    .Single(c => c.Items.Contains("recycle") && c.Items.Contains("delete"));
+                Assert.False(keepFilesCheckBox.Checked);
+                Assert.True(retModeCombo.Enabled);
+
+                keepFilesCheckBox.Checked = true;
+                Application.DoEvents();
+                Assert.False(retModeCombo.Enabled);
+
+                keepFilesCheckBox.Checked = false;
+                Application.DoEvents();
+                Assert.True(retModeCombo.Enabled);
+
                 form.Close();
             }
             finally
@@ -219,7 +237,7 @@ public sealed class UiLayoutAndLifecycleTests
 
                 var allLabelTexts = string.Join("\n", EnumerateAllControls(aboutTab).OfType<Label>().Select(l => l.Text));
                 Assert.Contains("PrintDrop", allLabelTexts);
-                Assert.Contains("v1.1.0", allLabelTexts);
+                Assert.Contains("v1.2.0", allLabelTexts);
                 Assert.Contains("Pure IPP 2.0", allLabelTexts);
                 Assert.Contains("空白鍵", allLabelTexts);
                 Assert.Contains("PdfPig", allLabelTexts);
